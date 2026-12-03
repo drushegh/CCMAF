@@ -92,13 +92,29 @@ _canon() {
 }
 WANT="$(_canon "$ROOT")"
 
+# CON-027: the Console serves ONE board per repo - a session in a linked git
+# worktree is served by the MAIN checkout's console. Keep that entry fresh too,
+# or the reaper stops the shared board while worktree sessions are still active.
+# A linked worktree's common dir is <main>/.git. Main checkout, bare repo or
+# submodule => WANT_MAIN empty or == WANT => unchanged behaviour. git < 2.31 (no
+# --path-format) echoes the flag into COMMON, so WANT_MAIN never matches => no-op.
+WANT_MAIN=""
+COMMON=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+COMMON="${COMMON%$'\r'}"
+case "$COMMON" in
+  */.git) WANT_MAIN="$(_canon "${COMMON%/.git}")" ;;
+esac
+[ "$WANT_MAIN" = "$WANT" ] && WANT_MAIN=""
+
 # Touch every registry entry whose rootPath matches this project (duplicates can
 # exist; the Console health-prunes dead pids — we only keep live ones fresh).
 for f in "$REG_DIR"/*.json; do
   [ -f "$f" ] || continue
   rp=$(jq -r '.rootPath // empty' "$f" 2>/dev/null); rp="${rp%$'\r'}"
   [ -n "$rp" ] || continue
-  [ "$(_canon "$rp")" = "$WANT" ] && touch "$f" 2>/dev/null
+  c="$(_canon "$rp")"
+  { [ "$c" = "$WANT" ] || { [ -n "$WANT_MAIN" ] && [ "$c" = "$WANT_MAIN" ]; }; } \
+    && touch "$f" 2>/dev/null
 done
 
 _emit_empty
