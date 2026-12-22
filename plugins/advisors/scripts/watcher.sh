@@ -159,7 +159,7 @@ fi
 refuse() { rm -f "$conversation"; degrade "$1"; exit 4; }
 cred_re='-----BEGIN [A-Z ]*PRIVATE KEY-----|(AKIA|ASIA)[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40}|sk-(ant|proj)-[A-Za-z0-9_-]{20}|xox[abprs]-[A-Za-z0-9-]{10}|AIza[0-9A-Za-z_-]{35}'
 q="[\"']"
-assign_re="aws_secret_access_key$q?[[:space:]]*[:=][[:space:]]*$q?[A-Za-z0-9/+]{40}|(secret|passw(or)?d|api_?key|token)[a-z0-9_]*$q?[[:space:]]*[:=][[:space:]]*$q[^\"'[:space:]]{16,}$q"
+assign_re="aws_secret_access_key${q}?[[:space:]]*[:=][[:space:]]*${q}?[A-Za-z0-9/+]{40}|(secret|passw(or)?d|api_?key|token)[a-z0-9_]*${q}?[[:space:]]*[:=][[:space:]]*${q}[^\"'[:space:]]{16,}${q}"
 if grep -Eq -e "$cred_re" "$conversation" || grep -Eiq -e "$assign_re" "$conversation"; then
   refuse "the brief appears to contain a credential, so nothing was sent. Remove and rotate it, or review with Claude only."
 fi
