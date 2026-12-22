@@ -69,8 +69,3 @@ plugin runs normally. The deference gate lives in `hooks/hooks.json`.
 - `hooks/lib/hook-common.sh` must stay **byte-identical** to
   `plugins/devhooks/hooks/lib/hook-common.sh` (enforced by
   `plugins_structure.bats`).
-- `hooks/console-heartbeat.sh` is a byte-identical copy of the framework's
-  `.claude/hooks/console-heartbeat.sh`; `hooks/console-autostart.sh` and
-  `scripts/console.mjs` are the framework copies plus documented
-  plugin-cache adaptations (`${CLAUDE_PLUGIN_ROOT}` resolution and
-  invocation-context project-root resolution).

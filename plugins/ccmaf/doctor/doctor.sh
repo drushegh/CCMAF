@@ -15,15 +15,14 @@
 #   1. Hook scripts referenced in settings.json exist on disk,
 #      and every hook file on disk is referenced in settings.json.
 #   2. Cross-references (markdown links to local paths) in CLAUDE.md,
-#      CLAUDE.framework.md, and framework-shipped docs point at files
+#      and framework-shipped docs point at files
 #      that exist.
-#   3. CLAUDE.md @imports CLAUDE.framework.md (a plain link is NOT
-#      enough — Claude Code only inlines @path imports).
-#   4. Every path in .claude/framework/update/framework-manifest.txt exists
-#      locally. Missing paths mean apply-update.sh will fail mid-copy.
-#   4.5 (v2 line only) The ccmaf-kernel plugin (the dangerous-command safety
+#   3. (retired 2026-12 — v1-only @import check; number kept stable)
+#   4. (retired 2026-12 — v1-only manifest check; number kept stable)
+#   4.5 The ccmaf-kernel plugin (the dangerous-command safety
 #      floor) is active: fresh .kernel-present marker or plugin-list probe.
-#   5. .framework-version (if present) has all required fields set.
+#   5. .framework-version (if present) is a valid v2 file; a v1 project is
+#      told to run /ccmaf:migrate.
 #   6. (retired — multi-project mode removed, TASK-023; number kept stable)
 #   7. TASKS.md has no duplicate TASK-NNN heading IDs.
 #   8. (retired — framework-self mode removed, TASK-054; number kept stable)
@@ -99,14 +98,6 @@ fi
 # fallbacks for a manual, non-hook invocation.
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 FLAG_FILE="$PROJECT_ROOT/.claude/.framework-doctor-findings.md"
-# v2 adaptation: framework-manifest.txt was doctor's own-machinery sibling in
-# v1 (both lived under .claude/framework/). It is NOT in Wave A1's port list
-# (see the update/ port scope) and the file itself is v1-line-only per
-# CORE-DESIGN §1 (retired at v2.1). The path below still follows the
-# own-machinery-sibling rule (${CLAUDE_PLUGIN_ROOT}/update/...) so Check 4
-# degrades cleanly to one INFO finding when the file is absent, rather than
-# silently resolving into the wrong tree.
-MANIFEST_FILE="${CLAUDE_PLUGIN_ROOT:-}/update/framework-manifest.txt"
 SETTINGS_FILE="$PROJECT_ROOT/.claude/settings.json"
 VERSION_FILE="$PROJECT_ROOT/.claude/.framework-version"
 
@@ -285,67 +276,6 @@ check_cross_refs() {
   done
 }
 
-# --- Check 3: CLAUDE.md has include pointer --------------------------
-check_claude_include() {
-  local claude="$PROJECT_ROOT/CLAUDE.md"
-  local framework="$PROJECT_ROOT/CLAUDE.framework.md"
-
-  # v2 adaptation: on the v2 line the standing rules arrive via the
-  # SessionStart digest — CLAUDE.md deliberately carries NO framework
-  # include, and a lingering CLAUDE.framework.md is migration residue, not
-  # a broken pointer. Demanding the @import here would false-CRITICAL every
-  # v2 project (and trip the unattended halt).
-  _is_v2_line && return
-
-  # If CLAUDE.framework.md doesn't exist, this project may predate the
-  # split — that's a separate migration concern, not a doctor finding.
-  if [ ! -f "$framework" ]; then
-    return
-  fi
-
-  if [ ! -f "$claude" ]; then
-    add_finding "CRITICAL" "claude-md" "CLAUDE.framework.md exists but CLAUDE.md is missing. Every project needs a CLAUDE.md with project-specific content and a pointer to CLAUDE.framework.md."
-    return
-  fi
-
-  # The pointer must be an @import. Claude Code auto-loads ONLY CLAUDE.md
-  # and CLAUDE.local.md (no CLAUDE*.md wildcard), and plain markdown links
-  # are NOT followed — only the `@path` import syntax inlines a file into
-  # session context (verified against the code.claude.com memory docs,
-  # 2026-06-10). A link-style pointer means the framework rules reach the
-  # session only if the model volunteers to read the file.
-  if grep -qE '(^|[[:space:]])@(\./)?CLAUDE\.framework\.md' "$claude"; then
-    return
-  fi
-  if grep -qF "CLAUDE.framework.md" "$claude"; then
-    add_finding "CRITICAL" "claude-md" "CLAUDE.md mentions CLAUDE.framework.md but does not @import it — Claude Code does not follow markdown links, so the framework rules are NOT reaching sessions. Fix: replace the pointer with an import line: \`@CLAUDE.framework.md\`."
-  else
-    add_finding "CRITICAL" "claude-md" "CLAUDE.md does not reference CLAUDE.framework.md. Framework-shipped instructions (cold start, agent rules, state file rules) will be missing from sessions. Fix: add \`@CLAUDE.framework.md\` near the top of CLAUDE.md."
-  fi
-}
-
-# --- Check 4: framework-manifest.txt paths exist ---------------------
-check_manifest_paths() {
-  if [ ! -f "$MANIFEST_FILE" ]; then
-    # v2 adaptation (review swarm P1): on a v2-line project the manifest is
-    # retired BY DESIGN — an unconditional INFO here dirties every scan
-    # ("silent if clean" broken) and writes a flag file on healthy projects.
-    # v2 → silent; v1 with the manifest genuinely missing → real INFO.
-    _is_v2_line && return
-    add_finding "INFO" "manifest" "framework-manifest.txt not found (v1-line project without the bundled update system? MIGRATION.md unported). The v1 updater cannot run without it."
-    return
-  fi
-
-  while IFS= read -r line; do
-    line="${line%$'\r'}"
-    [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
-    local path="${line%/}"
-    if [ ! -e "$PROJECT_ROOT/$path" ]; then
-      add_finding "CRITICAL" "manifest" "framework-manifest.txt lists \`$path\` but the path doesn't exist locally. apply-update.sh will fail mid-copy when it tries to mirror this path. Fix: restore the path, or remove the entry from the manifest."
-    fi
-  done < "$MANIFEST_FILE"
-}
-
 # --- Check 4.5: kernel presence (D1-a's compensating control) --------
 # The core deliberately ships NO guard copy (owner ruling D1-a: the kernel
 # IS the safety floor). This check is the ruled compensating control the
@@ -396,51 +326,19 @@ check_framework_version() {
     return
   fi
 
-  # Parsed without sourcing (DA-M12: never execute a config file as shell —
-  # a subshell only stops variable leakage into doctor's environment, it
-  # does not stop a malicious .framework-version's content from running
-  # arbitrary commands). Pull only the 3 required KEY=VALUE fields.
-  # mktemp, not a predictable /tmp path (DA-H8): on a restricted /tmp the
-  # old redirect failed silently and the check always passed.
-  local missing_tmp
-  missing_tmp=$(mktemp 2>/dev/null) || missing_tmp="$PROJECT_ROOT/.claude/.doctor-missing.$$"
-  _ver_get() {
-    sed -n "s/^[[:space:]]*$1=\\(.*\\)\$/\\1/p" "$VERSION_FILE" 2>/dev/null | tail -1
-  }
-  # v2 adaptation (CORE-DESIGN §0 / contract:core-plugin-v2): the file has
-  # two valid shapes. A v2-line file carries FRAMEWORK_LINE=v2 +
-  # SCAFFOLD_REV=<integer> and NONE of the v1 pin fields — validating it
-  # against the v1 schema would false-CRITICAL every real v2 project (and,
-  # via the unattended-guard's CRITICAL halt, freeze every unattended run).
-  local _line
-  _line="$(_ver_get FRAMEWORK_LINE)"; _line="${_line%$'\r'}"
-  if [ "$_line" = "v2" ]; then
-    local _rev
-    _rev="$(_ver_get SCAFFOLD_REV)"; _rev="${_rev%$'\r'}"
-    case "$_rev" in
-      ''|*[!0-9]*)
-        add_finding "CRITICAL" "framework-version" ".framework-version declares FRAMEWORK_LINE=v2 but SCAFFOLD_REV is missing or non-numeric ('$_rev'). /ccmaf:update cannot sync the scaffold. Fix: set SCAFFOLD_REV=<integer> (see ${CLAUDE_PLUGIN_ROOT:-the ccmaf plugin}/templates/framework-version)."
-        ;;
-    esac
-    rm -f "$missing_tmp"
+  # Parsed without sourcing (DA-M12: never execute a config file as shell).
+  if ! _is_v2_line; then
+    add_finding "WARNING" "framework-version" "This project is still on the retired v1 framework (no FRAMEWORK_LINE=v2 in .framework-version), so the CCMAF hooks stay inactive here. Fix: run /ccmaf:migrate. Do not run the project's old apply-update.sh: v1 is gone upstream and it would delete the command guard."
     return
   fi
-
-  (
-    _url="$(_ver_get FRAMEWORK_UPSTREAM_URL)";    _url="${_url%$'\r'}"
-    _branch="$(_ver_get FRAMEWORK_UPSTREAM_BRANCH)"; _branch="${_branch%$'\r'}"
-    _sha="$(_ver_get FRAMEWORK_PINNED_SHA)";      _sha="${_sha%$'\r'}"
-    [ -z "$_url" ]    && echo "FRAMEWORK_UPSTREAM_URL"
-    [ -z "$_branch" ] && echo "FRAMEWORK_UPSTREAM_BRANCH"
-    [ -z "$_sha" ]    && echo "FRAMEWORK_PINNED_SHA"
-  ) > "$missing_tmp" 2>/dev/null || true
-
-  if [ -s "$missing_tmp" ]; then
-    local missing_csv
-    missing_csv=$(tr '\n' ',' < "$missing_tmp" | sed 's/,$//')
-    add_finding "CRITICAL" "framework-version" ".framework-version is missing required fields: $missing_csv (v1 line — no FRAMEWORK_LINE=v2 present). Updates will not work. Fix: re-run the v1 updater's init-framework-version.sh --force, or migrate to v2."
-  fi
-  rm -f "$missing_tmp"
+  local _rev
+  _rev="$(sed -n 's/^[[:space:]]*SCAFFOLD_REV=\(.*\)$/\1/p' "$VERSION_FILE" 2>/dev/null | tail -1)"
+  _rev="${_rev%$'\r'}"
+  case "$_rev" in
+    ''|*[!0-9]*)
+      add_finding "CRITICAL" "framework-version" ".framework-version declares FRAMEWORK_LINE=v2 but SCAFFOLD_REV is missing or non-numeric ('$_rev'). /ccmaf:update cannot sync the scaffold. Fix: set SCAFFOLD_REV=<integer> (see ${CLAUDE_PLUGIN_ROOT:-the ccmaf plugin}/templates/framework-version)."
+      ;;
+  esac
 }
 
 # --- Check 6: (retired) ----------------------------------------------
@@ -1197,8 +1095,6 @@ check_write_deny_twins() {
 _DOCTOR_START=$(_dnow_ms)
 _run check_hooks
 _run check_cross_refs
-_run check_claude_include
-_run check_manifest_paths
 _run check_kernel_present
 _run check_framework_version
 _run check_task_duplicates

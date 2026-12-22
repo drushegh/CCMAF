@@ -14,7 +14,16 @@ Your status line script, if you have one, moves from
 `.claude/hooks/statusline.sh` to `.claude/statusline.sh`.
 It is all delivered as **one revertible git commit**.
 
-v1 is retired and gets no new features or fixes, so upgrade when you next open the project.
+v1 is retired, and its files were removed from this repo in December 2026. Upgrade when you
+next open the project.
+
+> **Do not run the old updater** (`apply-update.sh`, or the v1 `/housekeeping` update step).
+> The last v1 version refuses and changes nothing. Ignore the command it suggests and use
+> `/ccmaf:migrate`, which has later fixes. Older ones delete the project's command guard,
+> because it no longer exists here. The symptom is every shell command being blocked by a missing
+> `block-dangerous-commands.py`. It is recoverable: undo that update with git
+> (`git restore --source=HEAD --staged --worktree -- .` if it is not committed, after saving your
+> own edits; `git revert` if it is), or go straight on to `/ccmaf:migrate` once the tree is clean.
 
 ## The short version
 
@@ -24,7 +33,9 @@ Everything below is what that command does, for the record.
 
 ## Step by step
 
-1. **Start from any v1 version.** No v1 update is needed first.
+1. **Start from any v1 version.** No v1 update is needed first. (One exception:
+   projects with a `00_framework/` folder, see [Very old projects](#very-old-projects).) Do pull your own branch:
+   another machine may already have upgraded the project.
 2. **Install the plugin floor — once per machine, not per project:**
 
    ```bash
@@ -83,5 +94,19 @@ Everything below is what that command does, for the record.
     (`git restore --source=HEAD --staged --worktree -- .`, after saving any
     edits you want to keep and removing `.claude/.migrate-v2-tombstone` if it
     was never committed), then run it again.
-- **Do not use the old v1 updater to get to v2.** `apply-update.sh` only knows v1. Use
-  `/ccmaf:migrate`.
+- **Need an old v1 file?** The last commit that carried v1 is
+  [`7983deb`](https://github.com/drushegh/CCMAF/tree/7983deb6d5f5ccc8447d88465da5457e3c08d341).
+
+## Very old projects
+
+A project from before April 2026 has a `00_framework/` folder, and `/ccmaf:migrate` refuses it.
+Convert the layout first, from the project's root folder in Git Bash, with everything committed:
+
+```bash
+mkdir -p .claude/framework/update
+curl -fsSL -o .claude/framework/update/migrate-layout.sh \
+  https://raw.githubusercontent.com/drushegh/CCMAF/7983deb6d5f5ccc8447d88465da5457e3c08d341/.claude/framework/update/migrate-layout.sh
+bash .claude/framework/update/migrate-layout.sh
+```
+
+Ignore its closing advice to run `apply-update.sh`; run `/ccmaf:migrate` instead.

@@ -3,8 +3,7 @@
 # Read by migrate-v2.sh: every path here is DELETED from the consumer
 # project during the v1 → v2 migration, then recorded in the tombstone
 # (.claude/.migrate-v2-tombstone) so the v2 updater never resurrects or
-# re-prunes it. At v2.1 (the drop release) these entries also leave
-# framework-manifest.txt upstream.
+# re-prunes it.
 #
 # Grammar = framework-manifest.txt's: trailing slash marks a directory
 # (deleted recursively), no slash marks a single file. Comment lines and
@@ -16,15 +15,10 @@
 # council, media, devhooks, console) + the ccmaf core plugin + the
 # ccmaf-kernel guard (D1-a).
 #
-# ⚠ v2.1 AUTHORING RULE (panel finding, sol B1 — protects consumers who
-# skip v2.0 entirely): the drop release removes these paths' manifest
-# ENTRIES but MUST KEEP THE FILES in the upstream repo. A pre-bridge (v1)
-# updater that jumps straight to v2.1 processes the retired paths as
-# local-only manifest entries — with the files still present upstream it
-# MIRRORS them (harmless, stays v1); with the files deleted it would PRUNE
-# them, guard included, with no plugin replacement and no refusal gate in
-# its old code. Physical deletion of the files upstream is deferred until
-# the v1 fleet is confirmed gone (a v3-era decision).
+# The v1 files left the public repo on 2026-12-22 (TASK-228). A stub manifest
+# stays there (.claude/framework/update/framework-manifest.txt, marked
+# "FRAMEWORK-RELEASE-LINE: drop"): the last v1 updaters refuse when they see it.
+# Never delete that stub, or they prune the project's guard instead.
 #
 # NOT listed (deliberately):
 #   - .claude/hooks/statusline.sh — MOVED (not deleted) by migrate-v2.sh to

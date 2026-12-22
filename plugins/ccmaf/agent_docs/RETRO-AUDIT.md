@@ -8,8 +8,7 @@ held to the same standard as new code.
 
 **When to use:**
 - After every CCMAF plugin update (`claude plugin update <name>@ccmaf`)
-  that introduced new gates. (Legacy v1-line projects: after every
-  `apply-update.sh` that did.)
+  that introduced new gates.
 - During a periodic sweep of consumers (e.g., before a release, or
   on the same cadence as `/security`).
 
@@ -31,7 +30,7 @@ held to the same standard as new code.
 
 1. Update the plugins (`claude plugin marketplace update ccmaf`, then
    `claude plugin update <name>@ccmaf` for each installed CCMAF plugin, then
-   restart). Legacy v1-line projects: `bash .claude/framework/update/apply-update.sh`.
+   restart).
 2. Open this file. Identify the most recent section since your last audit.
 3. Run each scan recipe. Triage findings.
 4. File tasks for actionable findings.
@@ -50,9 +49,6 @@ plugin_root() {  # usage: plugin_root devhooks  -> install dir, or empty
 DEVHOOKS=$(plugin_root devhooks)   # verify-deps.sh lives in the devhooks plugin
 CCMAF=$(plugin_root ccmaf)         # doctor.sh lives in the ccmaf core plugin
 ```
-
-On a legacy v1-line project the same scripts live under `.claude/hooks/`
-and `.claude/framework/` instead; each recipe below notes the v1 fallback.
 
 ---
 
@@ -81,16 +77,14 @@ warrants a one-time sweep.
 # jq, or disabled via CLAUDE_DISABLED_HOOKS), so the preconditions are
 # checked up front — otherwise "no issues file" would look like "clean".
 VD="${DEVHOOKS:+$DEVHOOKS/hooks/verify-deps.sh}"   # v2 (see "Locating plugin scripts")
-[ -f "${VD:-}" ] || VD=.claude/hooks/verify-deps.sh # legacy v1-line fallback
-if [ ! -f "$VD" ]; then
+if [ ! -f "${VD:-}" ]; then
   echo "ABORT: verify-deps.sh not found (install/enable devhooks@ccmaf) — Gate 1 NOT run"
 elif ! command -v jq >/dev/null 2>&1; then
   echo "ABORT: jq missing — verify-deps.sh would no-op silently; Gate 1 NOT run"
 else
   [ "${CLAUDE_DEP_VERIFY:-1}" = "0" ]     && echo "NOTE: CLAUDE_DEP_VERIFY=0 — registry lookups skipped; deps report as UNVERIFIED"
-  # v2 reports findings on stdout (PostToolUse additionalContext JSON) and
-  # only also writes the issues file where .claude/ exists; v1 writes the
-  # file only. Collect both.
+  # It reports findings on stdout (PostToolUse additionalContext JSON) and
+  # also writes the issues file where .claude/ exists. Collect both.
   rm -f .claude/.dep-verification-issues.md
   n=0; hits=0
   while IFS= read -r f; do
@@ -340,9 +334,7 @@ why.
 actually registered. In v2 it ships in the **devhooks** plugin, whose own
 `hooks/hooks.json` registers it (PostToolUse, `Write|Edit|MultiEdit`, via
 `post-edit-dispatch.sh`) — so the check is "is devhooks installed and
-enabled", not a `settings.json` entry. (Legacy v1-line projects vendor the
-hook into `.claude/hooks/` and must register it in their own
-`settings.json`.)
+enabled", not a `settings.json` entry.
 
 **Scan recipe (run from project root):**
 
@@ -358,8 +350,6 @@ grep -q '"devhooks@ccmaf"[[:space:]]*:[[:space:]]*false' .claude/settings.json 2
 # Run the doctor and show its findings.
 if [ -n "${CCMAF:-}" ] && [ -f "$CCMAF/doctor/doctor.sh" ]; then
   bash "$CCMAF/doctor/doctor.sh"                     # v2 (see "Locating plugin scripts")
-elif [ -f .claude/framework/doctor/doctor.sh ]; then
-  bash .claude/framework/doctor/doctor.sh            # legacy v1-line fallback
 else
   echo "  doctor.sh not found — set CCMAF via the locator snippet above"
 fi
@@ -367,26 +357,11 @@ cat .claude/.framework-doctor-findings.md 2>/dev/null
 ```
 
 **Triage:**
-- v2, devhooks missing → `claude plugin install devhooks@ccmaf --scope user`
+- devhooks missing → `claude plugin install devhooks@ccmaf --scope user`
   (then restart). Disabled on purpose → see Suppression.
-- Legacy v1, hook file missing → run
-  `bash .claude/framework/update/apply-update.sh` again; the manifest
-  entry should pull it in.
-- Legacy v1, hook file present but not in settings.json → add this entry
-  to the `PostToolUse` block (matcher `Write|Edit|MultiEdit`), alongside
-  the existing `auto-format.sh` and `auto-lint.sh` entries:
-
-  ```json
-  {
-    "type": "command",
-    "command": "bash -c 'cd \"$CLAUDE_PROJECT_DIR\" && bash .claude/hooks/verify-deps.sh'"
-  }
-  ```
-
 **Suppression:** if you have a deliberate reason not to run the hook
 (e.g., your project is offline and would always get UNVERIFIED entries),
-keep the hook installed (v2: leave devhooks enabled; v1: keep the file
-registered) but set `CLAUDE_DEP_VERIFY=0` in your shell environment. That way the hook
+leave devhooks enabled but set `CLAUDE_DEP_VERIFY=0` in your shell environment. That way the hook
 still runs, logs to telemetry, and produces detection-only output
 without network calls.
 

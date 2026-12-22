@@ -6,7 +6,7 @@ gating, MCP guidance, framework-feedback routing, code-quality rules, code
 navigation, the reference-documents index, and the unattended profile. Read
 it when one of these areas comes up — not preemptively on every session.
 
-Ported from the v1 `CLAUDE.framework.md` (retired at v2.1). Mechanisms are
+Ported from the v1 `CLAUDE.framework.md` (now removed). Mechanisms are
 updated to the v2 shape where the design calls for it; anything still
 describing v1-only machinery is marked inline.
 

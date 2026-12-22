@@ -9,7 +9,7 @@
 # Shell-sourceable. Any variable left unset falls through to
 # auto-detection.
 #
-#   cp .claude/framework/healthcheck.conf.template .claude/healthcheck.conf
+#   cp "<ccmaf plugin>/templates/healthcheck.conf.template" .claude/healthcheck.conf
 #   $EDITOR .claude/healthcheck.conf
 
 # --- Project layout overrides ----------------------------------------

@@ -1,7 +1,7 @@
 name: CI
 
 # Framework self-tests: bats behavioural tests + shellcheck, via the framework's
-# own self-test harness (.claude/framework/tests/run-tests.sh). The Console has
+# own self-test harness (tests/run-tests.sh). The Console has
 # its own repo + CI now (drushegh/console) — it is no longer built here.
 #
 # This repo auto-closes inbound PRs (see .github/workflows/close-prs.yml —
@@ -47,6 +47,6 @@ jobs:
       # silently skip a layer because a tool happened to be missing from
       # the runner image — --require turns "tool absent" into a hard
       # failure too. Verified flag name and semantics in
-      # .claude/framework/tests/run-tests.sh (REQUIRE=1 on "--require").
+      # tests/run-tests.sh (REQUIRE=1 on "--require").
       - name: Run framework self-tests
-        run: bash .claude/framework/tests/run-tests.sh --require
+        run: bash tests/run-tests.sh --require

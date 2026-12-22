@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # ccmaf-kernel PreToolUse(Bash) hook — run the bundled dangerous-command
-# guard. The .py is a byte-identical copy of the framework's canonical
-# .claude/hooks/block-dangerous-commands.py (enforced by kernel_plugin.bats);
-# edit the canonical, then re-sync — never edit the copy.
+# guard, which lives only in this plugin.
 #
 # Same fail-loud semantics as the framework's settings.json wrapper: no
 # working Python (or a missing guard file) -> report the screening gap

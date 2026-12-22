@@ -11,18 +11,21 @@ Works on any v1 project that has `.claude/.framework-version`. No v1 update is n
    If `.claude/.framework-dev-repo` exists the script refuses. That marker belongs
    only in the framework's own repo; if this is an ordinary project that inherited
    it, tell the user and ask before removing it.
-2. **Preview:** `bash "${CLAUDE_PLUGIN_ROOT}/update/migrate-v2.sh" --dry-run`.
+2. **Get level with the remote first:** `git pull --ff-only` when the branch has an
+   upstream. Another machine may already have upgraded or updated this project, and
+   upgrading an old copy creates a conflict. If the pull is refused, stop and tell the user.
+3. **Preview:** `bash "${CLAUDE_PLUGIN_ROOT}/update/migrate-v2.sh" --dry-run`.
    Tell the user in a few lines what goes, and that their board, decisions, skills
    and code stay.
-3. **On their go-ahead:** `bash "${CLAUDE_PLUGIN_ROOT}/update/migrate-v2.sh" --yes`.
+4. **On their go-ahead:** `bash "${CLAUDE_PLUGIN_ROOT}/update/migrate-v2.sh" --yes`.
    It needs a clean working tree and the `ccmaf-kernel` and `ccmaf` plugins enabled in
    that project. It refuses, changing nothing, if they are missing or if it would delete
    a file git cannot restore. Files with a framework name that this project's v1 version
    did not ship are kept. If the user already asked for the
    upgrade, that is the go-ahead.
-4. **Fix the leftovers it lists:** lines in `CLAUDE.md` that still name
+5. **Fix the leftovers it lists:** lines in `CLAUDE.md` that still name
    `CLAUDE.framework.md`. Commit that separately.
-5. **Restart, then `/ccmaf:update`** to bring the project files to the current
+6. **Restart, then `/ccmaf:update`** to bring the project files to the current
    revision. Shell commands may be blocked until the restart, because the session
    still points at the deleted v1 guard. Do not work around that.
 

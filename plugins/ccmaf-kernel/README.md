@@ -87,9 +87,8 @@ deliberately.
 
 ## Maintenance invariants
 
-- `scripts/block-dangerous-commands.py` is a **byte-identical copy** of the
-  framework's `.claude/hooks/block-dangerous-commands.py`, enforced by
-  `kernel_plugin.bats`. Edit the canonical, then re-copy — never edit here.
+- `scripts/block-dangerous-commands.py` is the only copy of the guard. Its tests
+  are `tests/fix-U43.bats`, `tests/hooks_behavior.bats` and `tests/kernel_plugin.bats`.
 - `KERNEL.md` is the canonical Tier 0 prose (the design rationale lives in
   the dev repo's `docs/tiering/`).
 - The guard honours `CLAUDE_DISABLED_HOOKS=block-dangerous` exactly like the

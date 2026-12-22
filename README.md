@@ -5,9 +5,12 @@
 
 **A team that remembers, not a chat that forgets.**
 
-> **v2.0** — the framework now ships as Claude Code **plugins** from this repo's own
-> marketplace. New projects install once and run `/ccmaf:init`; existing v1 projects run
-> `/ccmaf:migrate`, a one-shot, one-commit [upgrade](MIGRATING.md). v1 is retired: no new features or fixes.
+> **CCMAF ships as Claude Code plugins** from this repo's own marketplace. New projects install
+> once and run `/ccmaf:init`.
+>
+> **v1 is gone (December 2026).** The copy-in files are no longer in this repo. If a project still
+> has them, do not run its old updater: install the plugins and run `/ccmaf:migrate`, a one-commit
+> [upgrade](MIGRATING.md).
 >
 > **Core 2.1 (December 2026)** — fewer hooks, a shorter start-up index, a quick path for small
 > tasks and much shorter agent prompts. Update with `claude plugin update ccmaf@ccmaf` (and
@@ -28,9 +31,8 @@ verifying it. Contracts agreed on Tuesday are forgotten by Thursday.
 
 CCMAF answers each failure with a mechanism, not a resolution. The source of truth lives on
 disk — a task board, a decision log, machine-readable contracts, a rolling progress file — and
-hooks enforce the discipline so it does not depend on goodwill. It is built for Claude Code —
-since v2.0 it ships as Claude Code plugins — and the v1 copy-in line works with any agent
-runtime that reads a `CLAUDE.md`.
+hooks enforce the discipline so it does not depend on goodwill. It is built for Claude Code
+and ships as Claude Code plugins.
 
 <img src=".github/assets/v2/img1.webp" alt="Two horizontal timelines; the top one loses its state at each session boundary, the bottom one keeps a continuous disk band, with four failure-to-mechanism arrows between them" width="100%" />
 *Every failure mode of long agent work has a named mechanism on disk that answers it.*
@@ -39,7 +41,7 @@ runtime that reads a `CLAUDE.md`.
 |---|---|
 | a discipline layer for long-running agent work | an agent runtime, a model, or a hosted service |
 | state files on disk, enforced by hooks | memory kept inside the context window |
-| built for Claude Code (v2 = plugins) | locked in — the v1 file line works with any runtime that reads `CLAUDE.md` |
+| Claude Code plugins, plus plain Markdown state in your repo | portable to other agent runtimes, beyond that Markdown |
 | a core plus opt-ins (Console, skills, advisors) | a bundle you must adopt whole |
 
 ## The system on one page
@@ -89,9 +91,6 @@ fetched on demand) and the **skills library** (per-domain standards packs synced
 public [CCMAF---Skills](https://github.com/drushegh/CCMAF---Skills) catalogue). Both are
 opt-in; nothing in the core loop depends on them.
 
-The repo still carries the v1 files only so that projects which have not upgraded yet are not
-broken by their old updater. They are frozen and will be removed.
-
 ## Quick start — new project
 
 Install is two layers: plugins once per **machine**, a scaffold once per **project**.
@@ -128,7 +127,7 @@ Every sibling is useful on its own and safe to skip — trim the paste to taste,
 later with the same command, or remove one with `claude plugin uninstall <name>`.
 
 <img src=".github/assets/v2/img16.webp" alt="Isometric diagram of the two v2 layers: a machine pedestal holding the kernel and core plugin cubes with five optional satellites, feeding two project boards — a new project scaffolded by /ccmaf:init, and an existing v1 project crossing a three-step migration lane with a revertible-commit loop" width="100%" />
-*Plugins once per machine, a scaffold once per project — and the same migration lane for every v1 board.*
+*Plugins once per machine, a scaffold once per project. An old v1 project crosses in one commit with `/ccmaf:migrate`; it no longer needs the v1 update shown first.*
 
 ## Switching an existing v1 project
 
@@ -136,7 +135,8 @@ Install the plugins (above), restart, open the project and run:
 
 > `/ccmaf:migrate`
 
-It works on a v1 project of any age, with no v1 update first. It refuses to run until the
+It works on any v1 project that has a `.claude/framework/` folder, with no v1 update first
+([older layouts](MIGRATING.md#very-old-projects) need one extra step). It refuses to run until the
 kernel and core plugins are verified installed, so the dangerous-command guard is never
 removed before its replacement is active. The upgrade lands as **one revertible commit**:
 the bundled v1 copies are deleted, your `settings.json` is cleaned but never clobbered, and
@@ -149,23 +149,22 @@ The full walk, the revert path and recovering customised files: **[MIGRATING.md]
 
 ```bash
 echo latest > .claude/.console-version   # presence marks the opt-in; commit it
-node tools/console.mjs start             # v1 projects; on v2 the `console` plugin (console@ccmaf) carries the driver
 ```
 
+The `console` plugin (`console@ccmaf`) then starts it with your next session.
+
 **Skills (opt-in)** — standards packs for your stack ([Part VI](#skills-library-opt-in)).
-On v2, `/ccmaf:init`'s feature question offers this; the cold start also suggests it when
+`/ccmaf:init`'s feature question offers this; the cold start also suggests it when
 your stack matches the catalogue. Accepting stack-detects a starting set, writes the
 `.claude/.skills-version` pin, and runs the first sync; after that the cold start only tells
-you when the catalogue has moved past your pin. By hand: `bash .claude/framework/update/skills-sync.sh` (v1 line; the v2
-plugin carries the same script).
+you when the catalogue has moved past your pin. To sync by hand, ask Claude to run
+the core plugin's `update/skills-sync.sh`.
 
 Recommended starting posture: the `standard` hook profile and a small skills set matched to
 your stack. Widen later.
 
-*The authoritative operating manual on v2 is the plugin itself — an always-loaded digest of
-standing rules plus per-command runbooks. On the v1 line it is
-[`CLAUDE.framework.md`](CLAUDE.framework.md). Either way: this README describes; those
-instruct.*
+*The authoritative operating manual is the plugin itself: an always-loaded digest of standing
+rules plus per-command runbooks. This README describes; those instruct.*
 
 ---
 
@@ -264,20 +263,19 @@ that carries each.
 ### State files: the project's memory on disk
 
 Seven files under `.claude/` are the project's memory. Each has one job, and the framework is
-explicit about which updates are enforced and which are convention: on v2 the Stop hook asks once,
+explicit about which updates are enforced and which are convention: the Stop hook asks once,
 if work was done, for `STATUS.md` to be updated, because that is the handoff the next session
 reads first. Everything else is convention — no hook can judge whether a decision was made —
-and the framework says so instead of pretending otherwise. (The v1 line also enforces the board
-and the progress log.)
+and the framework says so instead of pretending otherwise.
 
 <img src=".github/assets/v2/img4.webp" alt="Seven state files as labeled nodes with one-phrase jobs; three carry padlocks marking Stop-hook enforcement, the others are marked convention" width="100%" />
-*The seven files and their jobs. The three padlocks show v1 enforcement; v2 enforces `STATUS.md` only.*
+*The seven files and their jobs. The diagram predates 2.1: of its three padlocks, only `STATUS.md` is still enforced.*
 
 | File | Job | Written | Enforced by |
 |---|---|---|---|
-| `TASKS.md` | the board — two lanes, full lifecycle | on every status change | convention (v1: Stop hook) |
+| `TASKS.md` | the board — two lanes, full lifecycle | on every status change | convention |
 | `STATUS.md` | who is doing what right now | at a stopping point | Stop hook |
-| `claude-progress.txt` | rolling summary + recent sessions in detail | `/wrapup`; `## WIP` checkpoints mid-run | convention (v1: Stop hook) |
+| `claude-progress.txt` | rolling summary + recent sessions in detail | `/wrapup`; `## WIP` checkpoints mid-run | convention |
 | `DECISIONS.md` | decisions with rationale, newest first | when a decision is made | convention |
 | `ECOSYSTEM.md` | contracts — prose plus anchored machine-readable blocks | before the change that needs them | convention |
 | `GOTCHAS.md` | pitfalls, by area | when one is hit | convention |
@@ -318,7 +316,7 @@ An empty window means disk is canonical — nothing competes with it.
 *Awareness before operation, health before work, rehydration before work selection.*
 
 <details>
-<summary>Every step, and why the order matters (the v1 line runs this same list as prose)</summary>
+<summary>Every step, and why the order matters</summary>
 
 The ordering is deliberate: update awareness precedes operation (you should know you're behind
 before you act), health precedes work (broken wiring fails silently mid-session), rehydration
@@ -604,12 +602,12 @@ A few have no ID and run whenever their plugin is installed — see the table be
 > as a seatbelt, not a vault door.
 
 The safety tier — the guard and its health monitor — survives even the `minimal` profile.
-On v2 the guard lives in `ccmaf-kernel`, deliberately separate from the core (its health
+The guard lives in `ccmaf-kernel`, deliberately separate from the core (its health
 monitor, `guard-interpreter-check`, ships in the core): one guard copy per
 machine, screening every Bash call in every repo, scaffolded or not.
 
 <img src=".github/assets/v2/img12.webp" alt="Event-column timeline showing which hooks fire at which session events, with safety-tier hooks highlighted in red" width="100%" />
-*Enforcement is positional — each hook guards one moment in the session. The diagram shows the v1 set; v2 has dropped the per-message and per-tool-call columns.*
+*Enforcement is positional — each hook guards one moment in the session. The diagram predates 2.1, which dropped the per-message and per-tool-call columns.*
 
 <details>
 <summary>Every shipped hook</summary>
@@ -619,9 +617,9 @@ machine, screening every Bash call in every repo, scaffolded or not.
 | `block-dangerous` (guard) | destructive-command guard: recursive deletes, moves and recursive chmod/chown of roots, home and core system dirs; raw disk writes; filesystem formats; fork bombs (not git operations or project-level `rm -rf`) | `ccmaf-kernel` (safety) |
 | `wave-guard` | while parallel agents share one tree, blocks git commands that would sweep up another agent's work | `ccmaf-kernel` |
 | `guard-interpreter-check` | reports if the guard has lost its interpreter and is silently off | `ccmaf` core (safety tier) |
-| `core-context` | injects the digest + check table at session start (v2 projects only) | `ccmaf` core |
+| `core-context` | injects the digest + check table at session start (CCMAF projects only) | `ccmaf` core |
 | `enforce-state` | asks once, if work was done, for `STATUS.md` to be updated before the session ends | `ccmaf` core |
-| `unattended-guard` | under `CLAUDE_UNATTENDED=1`: denies interactive prompts, halts mutating tools on a doctor CRITICAL | `ccmaf` core (v2) |
+| `unattended-guard` | under `CLAUDE_UNATTENDED=1`: denies interactive prompts, halts mutating tools on a doctor CRITICAL | `ccmaf` core |
 | `session-start-marker` | records HEAD at session start for later re-anchor and diff | `ccmaf` core |
 | `precompact-snapshot` | snapshots working state before a compaction | `ccmaf` core |
 | `reanchor` | injects the reconcile directive after a compaction (auto or manual) | `ccmaf` core |
@@ -638,9 +636,7 @@ Names in backticks are the hooks' stable names, and most of them double as their
 `unattended-guard` and `wave-guard` have no disable ID (they can't be switched off by name).
 `block-dangerous` honours only an explicit disable, never a profile.
 
-On the v1 line the hooks live as files under `.claude/hooks/`, including four that v2 has
-retired: the drift guard, the context watermark, the compaction nudge and the test-output filter.
-Runaway work on v2 is limited by a stop rule in the digest, a turn limit on worker agents, and
+Runaway work is limited by a stop rule in the digest, a turn limit on worker agents, and
 `/ccmaf:build` checking each worker's tool count when it returns.
 
 Tuning — profiles, per-hook disables, and the legacy opt-outs — is in the
@@ -648,7 +644,7 @@ Tuning — profiles, per-hook disables, and the legacy opt-outs — is in the
 
 </details>
 
-### Unattended runs (v2)
+### Unattended runs
 
 Set `CLAUDE_UNATTENDED=1` for overnight or scripted sessions and the discipline hardens
 machine-side: interactive prompts are denied instead of hanging the run, and a doctor
@@ -660,7 +656,7 @@ ploughs past a broken guard is worse than one that stops and says why.
 ### The immune system
 
 The framework audits itself on three tiers. The doctor runs at every cold start and validates
-the machinery: hook wiring, contract anchors, state-file grammar, manifest paths,
+the machinery: hook wiring, contract anchors, state-file grammar,
 board-vs-reality coherence, state-size budgets. Findings come back as CRITICAL (resolve before
 continuing — broken hooks fail silently), WARNING (triage), or NAG (an advisory nudge, such as
 a reconcile-cadence reminder). `/healthcheck` is the periodic deep audit across framework
@@ -670,7 +666,7 @@ state so the memory stays readable.
 | Tier | Cadence | Scope |
 |---|---|---|
 | doctor | every cold start | is the machinery intact? |
-| `/healthcheck` | on demand (v2: no automatic nudge; v1: cold-start reminder every `HEALTHCHECK_REMIND_DAYS`, default 14) | is the whole project healthy? |
+| `/healthcheck` | on demand | is the whole project healthy? |
 | `/housekeeping` | on demand | is the memory still lean? |
 
 Two quieter organs feed the loop. Framework-insights mines the session transcript for
@@ -743,15 +739,15 @@ files, templates, gitignore entries — has its own revision (`SCAFFOLD_REV`), a
 loudly, consumer content never overwritten, deliberate deletions remembered via tombstones
 and never recreated.
 
-| On a v2 update | What happens |
+| On an update | What happens |
 |---|---|
 | plugin code (hooks, commands, agents, doctor) | updated in the plugin cache — outside your repo entirely |
 | scaffold pieces (aliases, templates) | `/ccmaf:update` applies deltas; settings changes are printed as suggestions, never auto-merged |
 | your state files, your `CLAUDE.md`, your settings | never touched |
 | `.github/` CI scaffold | not managed — a frozen starting point; CodeQL self-gates to skip on private repos |
 
-**The v1 line is frozen.** Its updater still runs, but there is nothing new to fetch.
-Upgrade with `/ccmaf:migrate` ([MIGRATING.md](MIGRATING.md)).
+**Do not run a v1 project's old updater.** v1 is no longer here, so it can delete that project's
+command guard. Upgrade with `/ccmaf:migrate` ([MIGRATING.md](MIGRATING.md)).
 
 <img src=".github/assets/v2/img15.webp" alt="Linear update flow from version pin through human confirmation to apply, with an additive-guarantees badge" width="100%" />
 *The update system asks first and replaces only what it owns — your memory and your settings are not its to touch.*
@@ -772,10 +768,6 @@ recommendation; open a fold when you want a knob.
 - Legacy per-hook opt-outs compose with the above: `CLAUDE_DEP_VERIFY=0` (skip registry
   checks), `CLAUDE_DOTNET_FORMAT=1` / `CLAUDE_DOTNET_LINT=1` (opt into slow .NET tooling),
   `CLAUDE_RUST_LINT=1` (opt into clippy on edit).
-- v1 line only: `CLAUDE_SUGGEST_COMPACT_TURNS=N` (compaction-nudge cadence),
-  `CLAUDE_CONTEXT_WINDOW_TOKENS=N` (window size for the watermark
-  estimate; set `1000000` on a 1M-context session or the checkpoint nudge fires immediately)
-  and `CLAUDE_CHECKPOINT_WATERMARK_PCT=N` (nudge threshold, default 75).
 
 </details>
 
@@ -817,16 +809,16 @@ tools over MCP when both exist; the CLI is almost always cheaper.
 Two documents every role agent loads on handoff: the behavioral principles (per-turn
 discipline — think before coding, simplicity first, surgical changes) and the code conventions
 (check for existing helpers before creating, reuse over duplication, domain language from
-`ECOSYSTEM.md`). Both are framework-owned. On v2 the behavioral principles ship in the core
+`ECOSYSTEM.md`). Both are framework-owned. The behavioral principles ship in the core
 plugin (`agent_docs/behavioral-principles.md`, read from the plugin cache) and the code
 conventions are scaffolded once into your repo as `docs/code-conventions.md` — yours to edit
-from then on. On the v1 line both live under `.claude/framework/agent_docs/`.
+from then on.
 
 </details>
 
 ### Repository layout
 
-A migrated or freshly-initialised **v2 project** keeps only what is genuinely its own —
+A project keeps only what is genuinely its own —
 every framework mechanism lives in the plugin cache, outside the repo:
 
 ```text
@@ -852,28 +844,6 @@ your-project/
 `/ccmaf:init` does not create a `.github/` CI scaffold; if your repo already has
 `.github/workflows/codeql.yml`, init only offers to disable it on a private free-tier repo.
 
-<details>
-<summary>The v1 layout (copy-in line)</summary>
-
-```text
-your-project/
-├── CLAUDE.md                     # yours — first line points at CLAUDE.framework.md
-├── CLAUDE.framework.md           # framework-owned operating manual (overwritten on update)
-├── .claude/
-│   ├── (the same seven state files — yours, never overwritten by updates)
-│   ├── settings.json             # consumer-owned; hook registrations merged in
-│   ├── hooks/                    # enforcement hooks (framework-owned)
-│   ├── commands/                 # the slash commands
-│   ├── agents/                   # the nine role definitions
-│   ├── skills/                   # opt-in, synced from the catalogue
-│   └── framework/                # update system, doctor, insights, tests, agent docs
-├── tools/
-│   └── console.mjs               # Console driver — resolves the npm package
-└── .github/                      # frozen CI scaffold: CodeQL, Dependabot (self-gating)
-```
-
-</details>
-
 ---
 
 ## Part VIII — The fine print
@@ -884,7 +854,7 @@ Stated in the same voice as the features, because they are part of the same desi
 
 - The destructive-command guard is heuristic defense-in-depth, not a security boundary. It
   stops accidents; it will not stop a determined actor or a sufficiently novel phrasing.
-- Only three state files are hook-enforced. The decision log and contract discipline are
+- Only `STATUS.md` is hook-enforced. The board, the decision log and contract discipline are
   convention — no hook can judge whether a decision was made. The framework narrows the gap
   between instruction and behavior; it does not close it.
 - Anything a hook cannot check still relies on the model actually following its instructions.
@@ -893,9 +863,8 @@ Stated in the same voice as the features, because they are part of the same desi
   deployment target.
 - External advisors and watcher mode need your own subscriptions (codex CLI, ChatGPT). The
   core workflow runs without them, and without the Console and skills too.
-- CCMAF is not an agent runtime, a model, or a hosted service. The v2 plugin line assumes
-  Claude Code's plugin, hook, and command surface fully; the v1 copy-in line is the portable
-  one — other runtimes get its state files and conventions, not the enforcement.
+- CCMAF is not an agent runtime, a model, or a hosted service. It assumes
+  Claude Code's plugin, hook, and command surface.
 
 ### Using, contributing, license
 

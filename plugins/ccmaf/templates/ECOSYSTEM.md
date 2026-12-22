@@ -2,7 +2,7 @@
 
 <!-- Contracts are the shared interface agreements between agents. -->
 <!-- Every task in TASKS.md references its relevant contract by ID (e.g., "Contract: contract:user-registration"). -->
-<!-- When this file exceeds ~300 lines, split into per-module files in .claude/framework/agent_docs/contracts/ -->
+<!-- When this file exceeds ~300 lines, split it into per-module files and link them from here. -->
 
 <!-- CONTRACT FORMAT:
      Each contract has two parts:

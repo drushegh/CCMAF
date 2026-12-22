@@ -28,6 +28,6 @@ body:
     id: version
     attributes:
       label: Framework version / commit (if known)
-      description: From `.claude/.framework-version` (FRAMEWORK_PINNED_SHA) or the commit you cloned.
+      description: From `claude plugin list` (for example ccmaf 2.2.1).
     validations:
       required: false

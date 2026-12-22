@@ -18,10 +18,10 @@ writes a findings file when any invariant is broken.
 | 1 | Hook scripts in `settings.json` exist on disk | CRITICAL | Missing file = hook silently doesn't fire |
 | 1 | Hook scripts on disk are referenced in `settings.json` | WARNING | Dead code — either wire it or delete it |
 | 2 | Markdown cross-references in framework docs resolve to real files | WARNING | Dead links are invisible until someone clicks |
-| 3 | `CLAUDE.md` `@import`s `CLAUDE.framework.md` (a plain markdown link is NOT loaded) | CRITICAL | Claude Code only inlines `@path` imports — with a link-style pointer the framework rules never reach sessions |
-| 4 | Every path in `framework-manifest.txt` exists locally | CRITICAL | `apply-update.sh` would fail mid-copy |
-| 4.5 | *(v2 line only)* The `ccmaf-kernel` plugin is active: fresh `.claude/telemetry/.kernel-present` marker, else a `claude plugin list --json` probe | CRITICAL (probe says not enabled) / WARNING (probe unavailable) | The kernel is the dangerous-command safety floor the core deliberately doesn't bundle — without it every Bash command runs unscreened with no other signal |
-| 5 | `.framework-version` has all required fields — v2 shape (`FRAMEWORK_LINE=v2` + numeric `SCAFFOLD_REV`) or the v1 pin fields | CRITICAL | Updates won't work |
+| 3 | *(retired 2026-12-22: v1-only `@import` check, TASK-228)* | — | Number kept so later checks stay stable |
+| 4 | *(retired 2026-12-22: v1-only manifest check, TASK-228)* | — | Number kept so later checks stay stable |
+| 4.5 | The `ccmaf-kernel` plugin is active: fresh `.claude/telemetry/.kernel-present` marker, else a `claude plugin list --json` probe | CRITICAL (probe says not enabled) / WARNING (probe unavailable) | The kernel is the dangerous-command safety floor the core deliberately doesn't bundle — without it every Bash command runs unscreened with no other signal |
+| 5 | `.framework-version` is a valid v2 file (`FRAMEWORK_LINE=v2` + numeric `SCAFFOLD_REV`) | CRITICAL (bad revision) / WARNING (still v1: run `/ccmaf:migrate`) | The framework stays inactive in a v1 project |
 | 6 | *(retired 2026-06-10 — multi-project mode removed, TASK-023)* | — | Number kept so later checks stay stable |
 | 7 | No duplicate TASK-ID headings in TASKS.md | WARNING | Breaks commit linkage and status tracking |
 | 8 | *(retired 2026-06 — framework-self mode removed, TASK-054)* | — | Number kept so later checks stay stable |

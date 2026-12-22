@@ -25,7 +25,7 @@
 #   4. settings.json + settings.local.json rewrite — strip hook
 #      registrations + permission entries referencing retired paths
 #      (path-boundary matching, not raw substrings), retarget statusLine,
-#      atomic replace, VALIDATE before anything is deleted.
+#      atomic replace. Checked in full before step 3 changes anything.
 #   5. Tombstone every retired path (present or not), move statusline to
 #      .claude/statusline.sh, comment out CLAUDE.md's dangling
 #      @CLAUDE.framework.md import, delete retired paths — update/ (this
@@ -35,8 +35,8 @@
 #   7. Delete .claude/framework/update/ (self-delete, the final destructive
 #      act) and commit the whole migration as ONE revertible commit.
 #
-# After it finishes: RESTART the session, then run /ccmaf:init — its
-# missing-piece flow scaffolds the bare command aliases (/build, /plan, …).
+# After it finishes: RESTART the session, then run /ccmaf:update once — it
+# brings the project files to the current revision and offers the aliases.
 #
 # Plugin copy: runs from the ccmaf plugin against ANY v1 project, whatever its
 # pin. The project needs no v1 update first and no v1 files upstream.
@@ -142,7 +142,7 @@ print_sibling_block() {
 
 # --- Step 0: preflight ------------------------------------------------
 [ -d "$PROJECT_ROOT/00_framework" ] \
-  && fail "this project uses the original 00_framework/ layout, which this script does not know. Nothing was changed."
+  && fail "this project uses the original 00_framework/ layout, which this script does not know. Nothing was changed. See \"Very old projects\" in https://github.com/drushegh/CCMAF/blob/main/MIGRATING.md"
 
 [ -f "$PROJECT_ROOT/.claude/.framework-dev-repo" ] \
   && fail "this is the framework's own dev repo — it never migrates (it IS the upstream)."
@@ -195,6 +195,8 @@ if [ -n "$status_out" ] && [ "$FINALIZE" = 0 ]; then
     # interruption are NOT swept in: Step 7 stages only migration paths.
     say "RESUME: tombstone found with a dirty tree — continuing the interrupted migration."
     say "  (only migration paths are committed; any unrelated uncommitted edits are left in the working tree)"
+    mixed="$(git -C "$PROJECT_ROOT" diff --relative --name-only HEAD -- CLAUDE.md .claude/settings.json .claude/settings.local.json .claude/.framework-version | tr '\n' ' ')"
+    [ -z "$mixed" ] || say "  NOTE: these files have uncommitted changes that WILL be part of the migration commit: $mixed"
   elif [ "$DRY" = 1 ]; then
     say "note: working tree is dirty — a real run will refuse until it is clean."
   else
@@ -253,13 +255,20 @@ if [ "$FINALIZE" = 0 ]; then
   # Never delete what git cannot bring back, and never through a link out of the project.
   root_phys="$(cd "$PROJECT_ROOT" && pwd -P)"
   outside=(); unrecoverable=()
-  for t in "${retired_dirs[@]}" ${retired_files[@]+"${retired_files[@]}"}; do
+  # The old status line is moved, not deleted, unless the project already has its own.
+  old_statusline=(); [ ! -e "$PROJECT_ROOT/.claude/statusline.sh" ] || old_statusline=(".claude/hooks/statusline.sh")
+  for t in "${retired_dirs[@]}" ${retired_files[@]+"${retired_files[@]}"} ${old_statusline[@]+"${old_statusline[@]}"}; do
     [ -e "$PROJECT_ROOT/$t" ] || [ -L "$PROJECT_ROOT/$t" ] || continue
     parent="$(cd "$(dirname "$PROJECT_ROOT/$t")" 2>/dev/null && pwd -P)" || parent=""
     case "$parent/" in "$root_phys"/*) ;; *) outside+=("$t"); continue ;; esac
     while IFS= read -r -d '' u; do
       case "$u" in *__pycache__/*|*.pyc) ;; *) unrecoverable+=("$u") ;; esac
     done < <(git -C "$PROJECT_ROOT" ls-files -o -z -- "$t")
+    # Edited or staged but never committed. A resumed run reaches this with a dirty tree.
+    # (d = leave out files already deleted: an earlier interrupted run did that.)
+    while IFS= read -r -d '' u; do
+      unrecoverable+=("$u")
+    done < <(git -C "$PROJECT_ROOT" diff --relative --name-only --no-renames --diff-filter=d -z HEAD -- "$t")
   done
   if [ ${#outside[@]} -gt 0 ]; then
     printf '    %s\n' "${outside[@]}" >&2
@@ -267,11 +276,11 @@ if [ "$FINALIZE" = 0 ]; then
   fi
   if [ ${#unrecoverable[@]} -gt 0 ]; then
     if [ "$DRY" = 1 ]; then
-      say "note: a real run will refuse, because git does not track these files:"
+      say "note: a real run will refuse, because these files hold work git has not committed:"
       printf '    %s\n' "${unrecoverable[@]:0:20}"
     else
       printf '    %s\n' "${unrecoverable[@]:0:20}" >&2
-      fail "git does not track the ${#unrecoverable[@]} file(s) above, so deleting them could not be undone. Commit or move them, then run this again. Nothing was changed."
+      fail "the ${#unrecoverable[@]} file(s) above hold work git has not committed, so deleting them could not be undone. Commit or move them, then run this again. Nothing was deleted."
     fi
   fi
 
@@ -300,6 +309,157 @@ if [ "$DRY" = 1 ] && [ "$FINALIZE" = 0 ]; then
   say "DRY RUN — no changes made. Plugin-floor check is skipped in dry-run; a real run requires ccmaf-kernel + ccmaf installed."
   exit 0
 fi
+
+# Rewrite one settings file. `check` does everything except the write, so a file this
+# cannot handle stops the run before the first change.
+_rewrite_settings() {  # <settings file> <check|write>
+  KEPT_FILES="$(printf '%s\n' ${kept_files[@]+"${kept_files[@]}"})" PYTHONIOENCODING=utf-8 \
+    "$PYBIN" - "$1" "$RETIRED_LIST" "$2" "$PROJECT_ROOT" <<'PYEOF'
+import json, os, re, sys
+
+settings_path, retired_path, mode, project_root = sys.argv[1:5]
+name = os.path.basename(settings_path)
+
+retired = []
+with open(retired_path, encoding="utf-8") as f:
+    for line in f:
+        line = line.strip().rstrip("\r").strip()
+        if not line or line.startswith("#"):
+            continue
+        retired.append(line.rstrip("/"))
+kept = set(os.environ.get("KEPT_FILES", "").split())
+retired = [r for r in retired if r not in kept]
+retired.append(".claude/hooks/statusline.sh")  # moved, old path is dead
+
+# Path-BOUNDARY matching, not raw substrings: the retired path must not be
+# followed by a path-continuation character, so `.claude/commands/test.md`
+# never matches a consumer's `.claude/commands/test.md.backup`, while a
+# retired DIR still matches its children (`/` is a boundary char).
+patterns = [re.compile(re.escape(r) + r"(?![A-Za-z0-9._-])") for r in retired]
+
+def slashes(p):
+    # Shell escapes (\" \$ and "\ ") go first: they are not path separators.
+    return re.sub(r"""\\+(?=["'$` ])""", "", p).replace("\\", "/")
+
+
+def spellings(path):
+    """F:/x, /f/x, //f/x, /mnt/f/x ... all name one folder."""
+    p = slashes(path).rstrip("/").lower()
+    m = re.match(r"^(?:/mnt/|/cygdrive/|/)?([a-z]):?(/.*)$", p)
+    if not m:
+        return {p}
+    d, rest = m.groups()
+    return {p, d + ":" + rest, "/" + d + rest, "//" + d + rest, "/mnt/" + d + rest, "/cygdrive/" + d + rest}
+
+
+roots = spellings(project_root)
+home = slashes(os.path.expanduser("~"))
+HOME_VAR = re.compile(r"^(?:~|\$HOME|\$\{HOME\}|\$env:USERPROFILE|\$env:HOME|%USERPROFILE%)(?=/)", re.I)
+
+
+def is_ours(left):
+    """Given the text before a retired path: is it the one in THIS project?
+
+    Only a clear pointer elsewhere (home folder, another absolute or named
+    folder) counts as the user's own. Anything unclear is ours: a hook left
+    registered on a deleted guard blocks every shell command.
+    """
+    left = left.replace('"', "").replace("'", "")
+    if any(left.lower().endswith(r + "/") for r in roots):
+        return True
+    tok = re.search(r"[^\s`(),;=|&<>]*$", left).group(0)
+    tok = HOME_VAR.sub(lambda _: home, tok)
+    if tok.lower().rstrip("/") in roots:
+        return True
+    if tok in ("", "/"):
+        return True
+    return not re.match(r"~|[A-Za-z]:/|/|[A-Za-z0-9_-]|\.[A-Za-z0-9_-]", tok)
+
+
+outside = set()
+
+
+def refs_retired(value):
+    s = slashes(str(value))
+    ours = False
+    for p in patterns:
+        for m in p.finditer(s):
+            if is_ours(s[:m.start()]):
+                ours = True
+            else:
+                outside.add(str(value))
+    return ours
+
+
+# utf-8-sig: Windows PowerShell 5 writes a BOM, which plain utf-8 rejects.
+try:
+    with open(settings_path, encoding="utf-8-sig") as f:
+        data = json.load(f)
+except ValueError as e:
+    sys.exit(f"migrate-v2: {name} is not valid JSON in UTF-8 ({e}).")
+if not isinstance(data, dict):
+    sys.exit(f"migrate-v2: {name} does not hold a JSON object.")
+
+stripped_hooks = 0
+hooks = data.get("hooks")
+if isinstance(hooks, dict):
+    for event in list(hooks.keys()):
+        groups = hooks[event]
+        if not isinstance(groups, list):
+            continue
+        new_groups = []
+        for g in groups:
+            inner = g.get("hooks") if isinstance(g, dict) else None
+            if isinstance(inner, list):
+                kept = [h for h in inner if not (isinstance(h, dict) and refs_retired(h.get("command", "")))]
+                stripped_hooks += len(inner) - len(kept)
+                if kept:
+                    g["hooks"] = kept
+                    new_groups.append(g)
+            else:
+                new_groups.append(g)
+        if new_groups:
+            hooks[event] = new_groups
+        else:
+            del hooks[event]
+    if not hooks:
+        del data["hooks"]
+
+stripped_perms = 0
+perms = data.get("permissions")
+if isinstance(perms, dict):
+    for key in ("allow", "ask", "deny"):
+        vals = perms.get(key)
+        if isinstance(vals, list):
+            kept = [v for v in vals if not refs_retired(v)]
+            stripped_perms += len(vals) - len(kept)
+            perms[key] = kept
+
+# statusLine: retarget ONLY the retired path token (both separator
+# spellings) — never normalise the rest of the command string.
+sl = data.get("statusLine")
+if isinstance(sl, dict) and isinstance(sl.get("command"), str):
+    cmd = sl["command"]
+    old = re.compile(r"\.claude[/\\]hooks[/\\]statusline\.sh(?![A-Za-z0-9._-])")
+    cmd = old.sub(lambda m: ".claude/statusline.sh" if is_ours(slashes(cmd[:m.start()])) else m.group(0), cmd)
+    sl["command"] = cmd
+
+out = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+json.loads(out)  # validate the exact bytes we are about to persist
+if mode == "check":
+    sys.exit(0)
+tmp = settings_path + ".migrate-tmp"
+with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+    f.write(out)
+os.replace(tmp, settings_path)  # atomic — no truncate-then-die window
+print(f"migrate-v2:   {name} — stripped {stripped_hooks} hook registration(s), "
+      f"{stripped_perms} permission entry/entries; statusLine retargeted where present.")
+if outside:
+    print(f"migrate-v2:   {name} — kept these, which point outside this project:")
+    for v in sorted(outside):
+        print("    " + v[:200])
+PYEOF
+}
 
 # --- Step 2: plugin gate (FAIL-SAFE — guard is never orphaned) --------
 if [ "$FINALIZE" = 0 ]; then
@@ -369,6 +529,12 @@ PYEOF
   print_sibling_block
 
 
+  for sf in "$PROJECT_ROOT/.claude/settings.json" "$PROJECT_ROOT/.claude/settings.local.json"; do
+    [ -f "$sf" ] || continue
+    _rewrite_settings "$sf" check \
+      || fail "cannot read ${sf#"$PROJECT_ROOT"/} (reason above). Fix or re-save it, then run this again. This run changed nothing."
+  done
+
   # Ignored/untracked content under retired dirs is OUTSIDE git's undo
   # reach — surface it before the human confirms. (Framework-owned dirs
   # were always replaced wholesale by the v1 updater, so anything here was
@@ -406,88 +572,7 @@ PYEOF
       say "git does not track ${sf#"$PROJECT_ROOT"/}; original saved in $backup_dir"
     fi
     say "rewriting ${sf#"$PROJECT_ROOT"/} (strip retired hook/permission refs, retarget statusLine) ..."
-    KEPT_FILES="$(printf '%s\n' ${kept_files[@]+"${kept_files[@]}"})" "$PYBIN" - "$sf" "$RETIRED_LIST" <<'PYEOF'
-import json, os, re, sys
-
-settings_path, retired_path = sys.argv[1], sys.argv[2]
-
-retired = []
-with open(retired_path, encoding="utf-8") as f:
-    for line in f:
-        line = line.strip().rstrip("\r").strip()
-        if not line or line.startswith("#"):
-            continue
-        retired.append(line.rstrip("/"))
-kept = set(os.environ.get("KEPT_FILES", "").split())
-retired = [r for r in retired if r not in kept]
-retired.append(".claude/hooks/statusline.sh")  # moved, old path is dead
-
-# Path-BOUNDARY matching, not raw substrings: the retired path must not be
-# followed by a path-continuation character, so `.claude/commands/test.md`
-# never matches a consumer's `.claude/commands/test.md.backup`, while a
-# retired DIR still matches its children (`/` is a boundary char).
-patterns = [re.compile(re.escape(r) + r"(?![A-Za-z0-9._-])") for r in retired]
-
-def refs_retired(s):
-    s = str(s).replace("\\", "/")
-    return any(p.search(s) for p in patterns)
-
-with open(settings_path, encoding="utf-8") as f:
-    data = json.load(f)
-
-stripped_hooks = 0
-hooks = data.get("hooks")
-if isinstance(hooks, dict):
-    for event in list(hooks.keys()):
-        groups = hooks[event]
-        if not isinstance(groups, list):
-            continue
-        new_groups = []
-        for g in groups:
-            inner = g.get("hooks") if isinstance(g, dict) else None
-            if isinstance(inner, list):
-                kept = [h for h in inner if not refs_retired(h.get("command", ""))]
-                stripped_hooks += len(inner) - len(kept)
-                if kept:
-                    g["hooks"] = kept
-                    new_groups.append(g)
-            else:
-                new_groups.append(g)
-        if new_groups:
-            hooks[event] = new_groups
-        else:
-            del hooks[event]
-    if not hooks:
-        del data["hooks"]
-
-stripped_perms = 0
-perms = data.get("permissions")
-if isinstance(perms, dict):
-    for key in ("allow", "ask", "deny"):
-        vals = perms.get(key)
-        if isinstance(vals, list):
-            kept = [v for v in vals if not refs_retired(v)]
-            stripped_perms += len(vals) - len(kept)
-            perms[key] = kept
-
-# statusLine: retarget ONLY the retired path token (both separator
-# spellings) — never normalise the rest of the command string.
-sl = data.get("statusLine")
-if isinstance(sl, dict) and isinstance(sl.get("command"), str):
-    cmd = sl["command"]
-    for old in (".claude/hooks/statusline.sh", ".claude\\hooks\\statusline.sh"):
-        cmd = cmd.replace(old, ".claude/statusline.sh")
-    sl["command"] = cmd
-
-out = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-json.loads(out)  # validate the exact bytes we are about to persist
-tmp = settings_path + ".migrate-tmp"
-with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-    f.write(out)
-os.replace(tmp, settings_path)  # atomic — no truncate-then-die window
-print(f"migrate-v2:   {os.path.basename(settings_path)} — stripped {stripped_hooks} hook registration(s), "
-      f"{stripped_perms} permission entry/entries; statusLine retargeted where present.")
-PYEOF
+    _rewrite_settings "$sf" write
   done
   [ -f "$PROJECT_ROOT/.claude/settings.json" ] \
     || say "no .claude/settings.json — skipping the rewrite (nothing registered the v1 hooks here)."
@@ -511,7 +596,8 @@ PYEOF
     "$PYBIN" - "$PROJECT_ROOT/CLAUDE.md" <<'PYEOF'
 import os, re, sys
 p = sys.argv[1]
-with open(p, encoding="utf-8") as f:
+# surrogateescape + newline="": bytes that are not UTF-8, and CRLF, come back out unchanged.
+with open(p, encoding="utf-8", errors="surrogateescape", newline="") as f:
     lines = f.read().split("\n")
 # Only the import TOKEN is retired — never the rest of the line. A line that
 # is nothing but the import becomes the retirement comment (as before); an
@@ -526,14 +612,14 @@ for l in lines:
     if l.lstrip().startswith("<!--") or not TOKEN.search(l):
         out.append(l)
     elif l.strip() == "@CLAUDE.framework.md":
-        out.append(FULL)
+        out.append(FULL + ("\r" if l.endswith("\r") else ""))
     else:
         out.append(TOKEN.sub(INLINE, l))
 if out == lines:
     print("migrate-v2:   CLAUDE.md — no live @CLAUDE.framework.md import (only comments/code-span mentions); left unchanged.")
     sys.exit(0)
 tmp = p + ".migrate-tmp"
-with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+with open(tmp, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
     f.write("\n".join(out))
 os.replace(tmp, p)
 print("migrate-v2:   CLAUDE.md — commented out the @CLAUDE.framework.md import (rest of the line kept).")
@@ -663,10 +749,8 @@ echo "     window, the terminal, the app. That IS the 'restart'; nothing else is
 echo "     ⚠ Until then, further Bash calls in THIS session may be DENIED by the"
 echo "     stale guard-hook registration (it points at a deleted file and fails"
 echo "     closed). Expected — do NOT try to fix or revert it; just close and reopen."
-echo "  2. In the new session, tell Claude: 'migration done — finish the setup'."
-echo "     Claude runs /ccmaf:init ITSELF (it is a plugin command Claude can invoke);"
-echo "     its missing-piece flow scaffolds the bare command aliases (/build, /plan,"
-echo "     …) and anything else absent. You never run /ccmaf:init by hand."
+echo "  2. In the new session, run /ccmaf:update once. It brings the project files"
+echo "     to the current revision and offers the bare command aliases (/build, …)."
 echo "  3. Optional: paste the sibling-plugin block below (any terminal, any time)."
 echo "  4. Deleted v1 files (including any you had customised) remain in git"
 echo "     history: git show '<commit>^:<path>' recovers any of them."
