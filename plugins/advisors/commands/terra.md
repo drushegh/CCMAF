@@ -1,8 +1,8 @@
 ---
-description: Advisory Terra consultation - gpt-5.6-terra via the codex CLI (ChatGPT sub), verified fail-closed
+description: Advisory Terra consultation - GPT Terra via the codex CLI (ChatGPT sub), verified fail-closed
 ---
 
-Run an **advisory Terra consultation** — the **`gpt-5.6-terra`** model via the OpenAI `codex`
+Run an **advisory Terra consultation** — the GPT Terra model set in `advisors.toml` (ships as `gpt-6.1-terra`), via the OpenAI `codex`
 CLI on your **ChatGPT subscription** (not the metered API). Terra is a codex-family advisor
 sibling of `/advisors:sol` (bare `/sol` resolves only where the bundled CCMAF commands are
 installed); use it for a second independent take, or when its profile suits the question.

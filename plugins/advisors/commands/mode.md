@@ -24,7 +24,7 @@ any `[modes.<name>]` you have defined). No argument → SHOW.
 3. For the active mode, report what it maps. For `normal`: "every role is a Claude subagent —
    nothing added." For a `watcher-*` mode, read `[modes.<active>].reviewer` / `.verifier` and each
    named advisor's `model` (via `registry_get`), then say e.g.:
-   > **mode: watcher-medium** — reviewer = `sol` (gpt-5.6-sol) · verifier = `terra` (gpt-5.6-terra),
+   > **mode: watcher-medium** — reviewer = `sol` (gpt-6.2-sol) · verifier = `terra` (gpt-6.1-terra),
    > AUGMENTing the Claude reviewer/verifier (a client-attested cross-check, not the gate).
 4. If a watcher tier is active, remind the user it spends codex plan quota — one caged consult per
    watched role, per `/review` (and per `/build` review step).

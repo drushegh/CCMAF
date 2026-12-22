@@ -23,9 +23,9 @@ file presence. Installed machine-wide it is therefore a no-op in:
 
 - non-CCMAF repos (no `.claude/.framework-version` at all), and
 - **v1-line CCMAF projects** (file present, no v2 line) — their bundled
-  framework keeps running untouched until they migrate.
+  framework keeps running until you run `/ccmaf:migrate`.
 
-`/ccmaf:init` (fresh project) or `migrate-v2.sh` (existing v1 project)
+`/ccmaf:init` (fresh project) or `/ccmaf:migrate` (existing v1 project)
 writes the v2 line — that write is the activation switch.
 
 ## What the project keeps locally

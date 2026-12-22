@@ -6,8 +6,8 @@
 **A team that remembers, not a chat that forgets.**
 
 > **v2.0** — the framework now ships as Claude Code **plugins** from this repo's own
-> marketplace. New projects install once and run `/ccmaf:init`; existing v1 projects get a
-> one-shot, one-commit [migration](MIGRATING.md). The v1 copy-in line keeps working.
+> marketplace. New projects install once and run `/ccmaf:init`; existing v1 projects run
+> `/ccmaf:migrate`, a one-shot, one-commit [upgrade](MIGRATING.md). v1 is retired: no new features or fixes.
 >
 > **Core 2.1 (December 2026)** — fewer hooks, a shorter start-up index, a quick path for small
 > tasks and much shorter agent prompts. Update with `claude plugin update ccmaf@ccmaf` (and
@@ -89,8 +89,8 @@ fetched on demand) and the **skills library** (per-domain standards packs synced
 public [CCMAF---Skills](https://github.com/drushegh/CCMAF---Skills) catalogue). Both are
 opt-in; nothing in the core loop depends on them.
 
-The repo also still carries the complete v1 file tree — the copy-in install below remains
-real, supported, and updateable.
+The repo still carries the v1 files only so that projects which have not upgraded yet are not
+broken by their old updater. They are frozen and will be removed.
 
 ## Quick start — new project
 
@@ -132,47 +132,18 @@ later with the same command, or remove one with `claude plugin uninstall <name>`
 
 ## Switching an existing v1 project
 
-> Update the framework as usual, then accept the migration offer at your next session start
-> and follow the prompts.
+Install the plugins (above), restart, open the project and run:
 
-That one sentence is the whole human instruction; the machinery does the rest. Behind it:
-the v2.0 update (additive — it deletes nothing) delivers `migrate-v2.sh`; the migration
-refuses to run until the kernel and core plugins are verified installed, so the
-destructive-command guard is never deleted before its replacement is active; the crossover
-itself lands as **one revertible commit** — retired bundled copies deleted and tombstoned,
-your `settings.json` cleaned but never clobbered, your board, decisions, contracts, and
-skills byte-untouched. Then close and reopen your IDE or terminal (that's the "restart"),
-tell Claude you're back, and it runs `/ccmaf:init` itself — the missing-piece flow finishes
-the aliases; you never run it by hand.
+> `/ccmaf:migrate`
 
-The full walk, the revert path, recovering customised files, and every edge case:
-**[MIGRATING.md](MIGRATING.md)**. Staying on v1 is harmless — the offer just repeats, and
-the update system refuses to apply anything destructive to an un-migrated project.
+It works on a v1 project of any age, with no v1 update first. It refuses to run until the
+kernel and core plugins are verified installed, so the dangerous-command guard is never
+removed before its replacement is active. The upgrade lands as **one revertible commit**:
+the bundled v1 copies are deleted, your `settings.json` is cleaned but never clobbered, and
+your board, decisions, contracts and skills are untouched. Restart once more, then run
+`/ccmaf:update` to finish.
 
-<details>
-<summary><b>v1 classic install (copy-in — still works, still supported)</b></summary>
-
-```bash
-# 1. Get the framework into your project
-git clone https://github.com/drushegh/CCMAF
-cp -r CCMAF/.claude CCMAF/CLAUDE.framework.md CCMAF/tools  your-project/
-#    (tools/ carries the Console driver, tools/console.mjs)
-
-# 2. Bootstrap the version pin — without .claude/.framework-version the update
-#    check skips on every cold start and updates silently stop. This also adds
-#    the framework's ephemeral files to your .gitignore.
-cd your-project
-bash .claude/framework/update/init-framework-version.sh
-
-# 3. Point your project's CLAUDE.md at it (create the file if you don't have one).
-#    First line:
-#    @CLAUDE.framework.md
-
-# 4. Open your-project in Claude Code.
-#    The Cold Start Sequence runs itself: update check, doctor, state read, task pick.
-```
-
-</details>
+The full walk, the revert path and recovering customised files: **[MIGRATING.md](MIGRATING.md)**.
 
 **Console (opt-in)** — the localhost cockpit ([Part VI](#project-console-opt-in)):
 
@@ -277,7 +248,7 @@ that carries each.
 | `/housekeeping` | archive and distil aging state | `ccmaf` core |
 | **External advisors** | | |
 | `/fable` | advisory consult — a Claude Fable sub-model, server-attested | `advisors` |
-| `/sol` `/terra` `/luna` | advisory consults — GPT-5.6 via your own codex CLI, client-attested | `advisors` |
+| `/sol` `/terra` `/luna` | advisory consults — GPT-6 via your own codex CLI, client-attested | `advisors` |
 | `/consult` | several advisors, one identical brief, one divergence map | `advisors` |
 | `/mode` | show or switch which model family fills the watcher seats | `advisors` |
 | `/image` | labeled diagrams, infographics, or art via codex gpt-image | `media` |
@@ -564,7 +535,7 @@ The council's ceiling is that Claude reviews Claude. The advisor system breaks t
 buying second opinions from outside the model — on your own accounts, under strict rules.
 
 `/fable` consults a Claude Fable sub-model, server-attested. `/sol`, `/terra`, and `/luna`
-consult GPT-5.6 through your own codex CLI and ChatGPT subscription, client-attested.
+consult GPT-6 through your own codex CLI and ChatGPT subscription, client-attested.
 `/consult` sends one identical brief to several seats and compiles an extractive divergence
 map — disagreements first, every seat verified before a word of its answer is read. Three
 rules hold for every consult: it is a fresh spawn, it is transcript- or attestation-verified,
@@ -575,9 +546,9 @@ and it is strictly advisory — an advisor never touches code or state.
 | Seat | Model | Runs via | Attestation |
 |---|---|---|---|
 | `/fable` | Claude Fable (sub-model) | your Claude Code session | server-attested |
-| `/sol` | GPT-5.6 | your codex CLI + ChatGPT subscription | client-attested |
-| `/terra` | GPT-5.6 | your codex CLI + ChatGPT subscription | client-attested |
-| `/luna` | GPT-5.6 | your codex CLI + ChatGPT subscription | client-attested |
+| `/sol` | GPT-6 | your codex CLI + ChatGPT subscription | client-attested |
+| `/terra` | GPT-6 | your codex CLI + ChatGPT subscription | client-attested |
+| `/luna` | GPT-6 | your codex CLI + ChatGPT subscription | client-attested |
 
 *Model–seat mapping verified for the framework release this README ships with (see footer);
 `/mode` in your clone is always the live answer.*
@@ -779,13 +750,8 @@ and never recreated.
 | your state files, your `CLAUDE.md`, your settings | never touched |
 | `.github/` CI scaffold | not managed — a frozen starting point; CodeQL self-gates to skip on private repos |
 
-**The v1 line keeps its manifest updater.** The project pins upstream with
-`.framework-version`; every cold start compares and asks; updates replace only
-manifest-listed files, merge hook registrations into `settings.json`, and name collisions
-with customised copies loudly. The v2 crossover rides this exact mechanism — v2.0 is an
-ordinary, additive v1 update that happens to carry the migration tooling, and the updater
-refuses to apply any destructive later release to a project that has not migrated
-([MIGRATING.md](MIGRATING.md) has the ladder in full).
+**The v1 line is frozen.** Its updater still runs, but there is nothing new to fetch.
+Upgrade with `/ccmaf:migrate` ([MIGRATING.md](MIGRATING.md)).
 
 <img src=".github/assets/v2/img15.webp" alt="Linear update flow from version pin through human confirmation to apply, with an additive-guarantees badge" width="100%" />
 *The update system asks first and replaces only what it owns — your memory and your settings are not its to touch.*

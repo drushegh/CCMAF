@@ -7,7 +7,7 @@ setup() { init_repo; }
 
 profhooks() { ( cd "$REPO" && bash "$FW_REPO_ROOT/.claude/framework/telemetry/profile-hooks.sh" "$@" ); }
 
-@test "profile-hooks report: no telemetry → exit 0 with a message" {
+@test "profile-hooks report: no telemetry -> exit 0 with a message" {
   run profhooks report
   [ "$status" -eq 0 ]
   [[ "$output" == *"no telemetry"* ]]
@@ -25,7 +25,7 @@ profhooks() { ( cd "$REPO" && bash "$FW_REPO_ROOT/.claude/framework/telemetry/pr
   [[ "$output" == *"100%"* ]]
 }
 
-@test "profile-hooks bench: missing args → exit 2" {
+@test "profile-hooks bench: missing args -> exit 2" {
   run profhooks bench
   [ "$status" -eq 2 ]
 }

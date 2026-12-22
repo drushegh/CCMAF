@@ -8,7 +8,7 @@ load update_helpers
 
 # --- apply-update.sh --------------------------------------------------
 
-@test "apply-update: happy path — file overwrite, dir mirror, project sibling survives" {
+@test "apply-update: happy path - file overwrite, dir mirror, project sibling survives" {
   build_upstream
   build_consumer
   run apply_update
@@ -238,7 +238,7 @@ load update_helpers
   ! ls "$CONSUMER/.claude"/.update-staging.* 2>/dev/null || false
 }
 
-@test "apply-update: customised command file → loud collision notice (TASK-039)" {
+@test "apply-update: customised command file -> loud collision notice (TASK-039)" {
   build_upstream
   build_consumer
   # Consumer replaced the framework command with their OWN version (committed
@@ -254,7 +254,7 @@ load update_helpers
   grep -q "wrapup command v2" "$CONSUMER/.claude/commands/wrapup.md"
 }
 
-@test "apply-update: customised CLAUDE.framework.md → loud collision notice (TASK-045)" {
+@test "apply-update: customised CLAUDE.framework.md -> loud collision notice (TASK-045)" {
   build_upstream
   build_consumer
   # Consumer edited the framework rulebook directly (committed) instead of
@@ -270,7 +270,7 @@ load update_helpers
   grep -q "rules v2" "$CONSUMER/CLAUDE.framework.md"
 }
 
-@test "apply-update: customised hook file → loud collision notice (audit M2)" {
+@test "apply-update: customised hook file -> loud collision notice (audit M2)" {
   build_upstream
   build_consumer
   # Consumer hardened a hook (e.g. exactly the kind of fix M1 in the audit
@@ -328,7 +328,7 @@ load update_helpers
   grep -q "must survive" "$CONSUMER/.claude/hooks/project-hook.sh"
 }
 
-@test "apply-update: stock command file evolving upstream → NO collision noise (TASK-039)" {
+@test "apply-update: stock command file evolving upstream -> NO collision noise (TASK-039)" {
   build_upstream
   build_consumer
   run apply_update
@@ -400,7 +400,7 @@ load update_helpers
 
 # --- check-updates.sh -------------------------------------------------
 
-@test "check-updates: throttle honoured — recently checked, no network attempt" {
+@test "check-updates: throttle honoured - recently checked, no network attempt" {
   build_upstream
   build_consumer
   # An unreachable URL proves the throttle short-circuits before any
@@ -468,7 +468,7 @@ load update_helpers
   [ -f "$CFLAG" ]
 }
 
-@test "check-updates: SHA advanced but no framework paths changed — up to date, no flag (BUG-004)" {
+@test "check-updates: SHA advanced but no framework paths changed - up to date, no flag (BUG-004)" {
   build_upstream
   # v3: a commit touching ONLY a non-manifest (non-shipped) path — mirrors an
   # upstream that commits its own dev board / docs to the branch consumers track.
@@ -516,7 +516,7 @@ load update_helpers
   [ -f "$OLDC/.claude/TASKS.md" ]
 }
 
-@test "migrate-layout: full migration invariants — moves, rewrites, commit" {
+@test "migrate-layout: full migration invariants - moves, rewrites, commit" {
   build_old_layout_consumer full
   run migrate_layout
   [ "$status" -eq 0 ]
@@ -536,7 +536,7 @@ load update_helpers
   git -C "$OLDC" log -1 --format=%s | grep -q "layout migration"
 }
 
-@test "migrate-layout: idempotent — second run is a no-op" {
+@test "migrate-layout: idempotent - second run is a no-op" {
   build_old_layout_consumer full
   run migrate_layout
   [ "$status" -eq 0 ]
@@ -634,7 +634,7 @@ load update_helpers
   ! git -C "$OLDC" log --oneline | grep -q "layout migration" || false
 }
 
-@test "migrate-layout: decline semantics via --stage-only — coherent migration staged, references rewritten, nothing committed (audit M3, corrected)" {
+@test "migrate-layout: decline semantics via --stage-only - coherent migration staged, references rewritten, nothing committed (audit M3, corrected)" {
   build_old_layout_consumer full
   # --stage-only shares the exact no-commit code path (_print_staged_notice
   # + skip-commit) that an interactive decline takes; only the read/case of
@@ -701,7 +701,7 @@ load update_helpers
   grep -q "orphan-hook.sh" "$DOCFLAG"
 }
 
-@test "doctor: missing hook file referenced in settings.json → CRITICAL [hooks]" {
+@test "doctor: missing hook file referenced in settings.json -> CRITICAL [hooks]" {
   command -v jq >/dev/null 2>&1 || skip "jq required for the hooks check"
   build_doctor_consumer
   rm "$DOC/.claude/hooks/sample-hook.sh"
@@ -711,7 +711,7 @@ load update_helpers
   grep -q "sample-hook.sh" "$DOCFLAG"
 }
 
-@test "doctor: link-style CLAUDE.md pointer (no @import) → CRITICAL [claude-md]" {
+@test "doctor: link-style CLAUDE.md pointer (no @import) -> CRITICAL [claude-md]" {
   build_doctor_consumer
   printf '# Project\n\nSee [framework rules](CLAUDE.framework.md).\n' > "$DOC/CLAUDE.md"
   run run_doctor
@@ -720,7 +720,7 @@ load update_helpers
   grep -q "does not @import" "$DOCFLAG"
 }
 
-@test "doctor: manifest entry with no local path → CRITICAL [manifest]" {
+@test "doctor: manifest entry with no local path -> CRITICAL [manifest]" {
   build_doctor_consumer
   echo ".claude/framework/ghost-dir/" >> "$DOC/.claude/framework/update/framework-manifest.txt"
   run run_doctor
@@ -729,7 +729,7 @@ load update_helpers
   grep -q "ghost-dir" "$DOCFLAG"
 }
 
-@test "doctor: empty .framework-version field → CRITICAL [framework-version]" {
+@test "doctor: empty .framework-version field -> CRITICAL [framework-version]" {
   build_doctor_consumer
   cat > "$DOC/.claude/.framework-version" <<'EOF'
 FRAMEWORK_UPSTREAM_URL=https://example.invalid/repo.git
@@ -743,7 +743,7 @@ EOF
   grep -q "FRAMEWORK_PINNED_SHA" "$DOCFLAG"
 }
 
-@test "doctor: leaked upstream framework-dev GOTCHAS content → WARNING [state-files] (Check 12)" {
+@test "doctor: leaked upstream framework-dev GOTCHAS content -> WARNING [state-files] (Check 12)" {
   build_doctor_consumer
   cat >> "$DOC/.claude/GOTCHAS.md" <<'GOTCHA'
 
@@ -794,7 +794,7 @@ EOF
   if [ -f "$DOCFLAG" ]; then ! grep -q "state-structure" "$DOCFLAG" || false; fi
 }
 
-@test "doctor Check 13: bare (unbracketed) IDs → WARNING [state-structure]" {
+@test "doctor Check 13: bare (unbracketed) IDs -> WARNING [state-structure]" {
   build_doctor_consumer
   cat > "$DOC/.claude/TASKS.md" <<'EOF'
 # Task Board
@@ -812,7 +812,7 @@ EOF
   grep -q 'task/bug entries with BARE IDs' "$DOCFLAG"
 }
 
-@test "doctor Check 13: Feature lane without a ### Verify section → WARNING" {
+@test "doctor Check 13: Feature lane without a ### Verify section -> WARNING" {
   build_doctor_consumer
   cat > "$DOC/.claude/TASKS.md" <<'EOF'
 # Task Board
@@ -846,7 +846,7 @@ EOF
   grep -q 'Feature lane has no .### Verify' "$DOCFLAG"
 }
 
-@test "doctor Check 13: BUG-* under the Feature lane → WARNING [state-structure]" {
+@test "doctor Check 13: BUG-* under the Feature lane -> WARNING [state-structure]" {
   build_doctor_consumer
   cat > "$DOC/.claude/TASKS.md" <<'EOF'
 # Task Board
@@ -863,7 +863,7 @@ EOF
   grep -q 'BUG-009 sits under the Feature lane' "$DOCFLAG"
 }
 
-@test "doctor Check 13: TASK-* under the Bug-Fix lane → WARNING [state-structure]" {
+@test "doctor Check 13: TASK-* under the Bug-Fix lane -> WARNING [state-structure]" {
   build_doctor_consumer
   cat > "$DOC/.claude/TASKS.md" <<'EOF'
 # Task Board
@@ -879,7 +879,7 @@ EOF
   grep -q 'TASK-009 sits under the Bug-Fix lane' "$DOCFLAG"
 }
 
-@test "doctor Check 13: DECISIONS heading neither ISO-date nor DEC-N → WARNING" {
+@test "doctor Check 13: DECISIONS heading neither ISO-date nor DEC-N -> WARNING" {
   build_doctor_consumer
   printf '# Decision Log\n\n## Some prose title with no id or date\n\nbody\n' > "$DOC/.claude/DECISIONS.md"
   run run_doctor
@@ -895,7 +895,7 @@ EOF
   if [ -f "$DOCFLAG" ]; then ! grep -q "state-structure" "$DOCFLAG" || false; fi
 }
 
-@test "doctor Check 13: task ID at heading level 3 → WARNING (entry would vanish)" {
+@test "doctor Check 13: task ID at heading level 3 -> WARNING (entry would vanish)" {
   build_doctor_consumer
   cat > "$DOC/.claude/TASKS.md" <<'EOF'
 # Task Board
@@ -910,7 +910,7 @@ EOF
   grep -q 'heading level 3' "$DOCFLAG"
 }
 
-@test "doctor Check 13: status section before any lane heading → WARNING" {
+@test "doctor Check 13: status section before any lane heading -> WARNING" {
   build_doctor_consumer
   cat > "$DOC/.claude/TASKS.md" <<'EOF'
 # Task Board
@@ -926,7 +926,7 @@ EOF
   grep -q 'before the first' "$DOCFLAG"
 }
 
-@test "doctor Check 13: missing Feature Lane heading → WARNING" {
+@test "doctor Check 13: missing Feature Lane heading -> WARNING" {
   build_doctor_consumer
   cat > "$DOC/.claude/TASKS.md" <<'EOF'
 # Task Board
@@ -959,7 +959,7 @@ EOF
   if [ -f "$DOCFLAG" ]; then ! grep -q "state-structure" "$DOCFLAG" || false; fi
 }
 
-@test "doctor Check 13: DECISIONS meta line with a hyphen instead of the middot → WARNING" {
+@test "doctor Check 13: DECISIONS meta line with a hyphen instead of the middot -> WARNING" {
   build_doctor_consumer
   printf '# Decision Log\n\n## DEC-001 — A decision\n\n**Date:** 2026-06-26 - **Status:** active\n' > "$DOC/.claude/DECISIONS.md"
   run run_doctor
@@ -975,7 +975,7 @@ EOF
   if [ -f "$DOCFLAG" ]; then ! grep -q "state-structure" "$DOCFLAG" || false; fi
 }
 
-@test "doctor Check 13: GOTCHAS single-asterisk Confidence marker → WARNING" {
+@test "doctor Check 13: GOTCHAS single-asterisk Confidence marker -> WARNING" {
   build_doctor_consumer
   printf '# Gotchas\n\n## Cat\n\n### Entry\n\n*Confidence:* Verified\n' > "$DOC/.claude/GOTCHAS.md"
   run run_doctor
@@ -983,7 +983,7 @@ EOF
   grep -q 'Confidence marker' "$DOCFLAG"
 }
 
-@test "doctor Check 13: GOTCHAS Count line missing the middot → WARNING" {
+@test "doctor Check 13: GOTCHAS Count line missing the middot -> WARNING" {
   build_doctor_consumer
   printf '# Gotchas\n\n## Cat\n\n### Entry\n\n**Confidence:** Verified\n\nCount: 3 - First seen: 2026-06-26\n' > "$DOC/.claude/GOTCHAS.md"
   run run_doctor
@@ -991,7 +991,7 @@ EOF
   grep -q 'Count line' "$DOCFLAG"
 }
 
-@test "doctor Check 13: ECOSYSTEM contract anchor with out-of-enum status → WARNING" {
+@test "doctor Check 13: ECOSYSTEM contract anchor with out-of-enum status -> WARNING" {
   build_doctor_consumer
   printf '# Eco\n\n### C\n\n<!-- contract:foo status:active -->\n' > "$DOC/.claude/ECOSYSTEM.md"
   run run_doctor
@@ -1007,7 +1007,7 @@ EOF
   if [ -f "$DOCFLAG" ]; then ! grep -q "state-structure" "$DOCFLAG" || false; fi
 }
 
-@test "doctors carry no bare '|| return' — under set -e it kills the run silently (BUG-031)" {
+@test "doctors carry no bare '|| return' - under set -e it kills the run silently (BUG-031)" {
   # A bare `return` after a failed command propagates that command's status;
   # under `set -euo pipefail` the _run caller then trips errexit and the
   # doctor exits 1 with no output — indistinguishable from "clean". Shipped

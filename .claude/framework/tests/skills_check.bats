@@ -8,7 +8,7 @@ load update_helpers
 # build_skills_consumer pins SKILLS_PINNED_SHA="" (unsynced) by default, so
 # the consumer is "behind" the synthetic upstream out of the box.
 
-@test "skills-check: behind upstream → writes update-available flag" {
+@test "skills-check: behind upstream -> writes update-available flag" {
   build_skills_upstream
   build_skills_consumer "python"
   run skills_check
@@ -19,7 +19,7 @@ load update_helpers
   grep -q "python" "$(SFLAG)"
 }
 
-@test "skills-check: up-to-date → clears stale flag, exit 0" {
+@test "skills-check: up-to-date -> clears stale flag, exit 0" {
   build_skills_upstream
   build_skills_consumer "python"
   echo "stale flag" > "$(SFLAG)"
@@ -49,7 +49,7 @@ load update_helpers
   grep -q "PENDING-MARKER-2" "$(SFLAG)"
 }
 
-@test "skills-check: no .skills-version, no detectable stack → silent exit 0" {
+@test "skills-check: no .skills-version, no detectable stack -> silent exit 0" {
   build_skills_upstream
   build_skills_consumer "python"
   rm "$SVERSION"
@@ -62,7 +62,7 @@ load update_helpers
 
 # --- Non-adopter discovery (TASK-044, contract:skills-sync) ------------
 
-@test "skills-check: discovery — detectable stack, no .skills-version → suggestion flag" {
+@test "skills-check: discovery - detectable stack, no .skills-version -> suggestion flag" {
   build_skills_upstream
   build_skills_consumer "python"
   rm "$SVERSION"
@@ -79,7 +79,7 @@ load update_helpers
   [ -f "$SCONSUMER/.claude/telemetry/.last-skills-suggest" ]
 }
 
-@test "skills-check: discovery — .skills-declined → permanently silent" {
+@test "skills-check: discovery - .skills-declined -> permanently silent" {
   build_skills_upstream
   build_skills_consumer "python"
   rm "$SVERSION"
@@ -91,7 +91,7 @@ load update_helpers
   [ ! -f "$SCONSUMER/.claude/.skills-suggestion.md" ]
 }
 
-@test "skills-check: discovery — recent throttle marker → silent, no flag" {
+@test "skills-check: discovery - recent throttle marker -> silent, no flag" {
   build_skills_upstream
   build_skills_consumer "python"
   rm "$SVERSION"
@@ -104,7 +104,7 @@ load update_helpers
   [ ! -f "$SCONSUMER/.claude/.skills-suggestion.md" ]
 }
 
-@test "skills-check: discovery — pending suggestion flag is not rewritten (DA-C4)" {
+@test "skills-check: discovery - pending suggestion flag is not rewritten (DA-C4)" {
   build_skills_upstream
   build_skills_consumer "python"
   rm "$SVERSION"

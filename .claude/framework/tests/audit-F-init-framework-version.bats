@@ -30,7 +30,7 @@ init_fv() { ( cd "$IC" && bash .claude/framework/update/init-framework-version.s
   [[ "$output" != *"ephemera entr"* ]]
 }
 
-@test "U8: no top-level '[ … ] && …' short-circuit left in the script" {
+@test "U8: no top-level '[ ... ] && ...' short-circuit left in the script" {
   run grep -nE '^\[ .* \] && ' "$UPDATE_SRC/init-framework-version.sh"
   [ "$status" -eq 1 ]                 # grep: no match
 }

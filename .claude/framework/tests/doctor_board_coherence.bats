@@ -28,7 +28,7 @@ _write_board() { cat > "$DOC/.claude/TASKS.md"; }
 
 # --- Control: a clean board is silent -------------------------------------
 
-@test "doctor Check 15: clean seeded board (no console dir) → no board-coherence finding" {
+@test "doctor Check 15: clean seeded board (no console dir) -> no board-coherence finding" {
   build_doctor_consumer
   seed_doctor_state_files
   run run_doctor
@@ -38,7 +38,7 @@ _write_board() { cat > "$DOC/.claude/TASKS.md"; }
 
 # --- Invariant 1: Verify/Ready-for-Test tasks missing a seed (opt-in gated) -
 
-@test "doctor Check 15: Verify task with no seed (console opted in) → WARNING naming the task" {
+@test "doctor Check 15: Verify task with no seed (console opted in) -> WARNING naming the task" {
   build_doctor_consumer
   _opt_in_console
   _write_board <<'EOF'
@@ -62,7 +62,7 @@ EOF
   grep -q 'TASK-010' "$DOCFLAG"
 }
 
-@test "doctor Check 15: missing seed but NO console dir → silent (zero coupling)" {
+@test "doctor Check 15: missing seed but NO console dir -> silent (zero coupling)" {
   build_doctor_consumer
   # no _opt_in_console → .claude/console/ absent → the seed invariant is dormant
   _write_board <<'EOF'
@@ -113,7 +113,7 @@ EOF
   if [ -f "$DOCFLAG" ]; then ! grep -qi 'no verify seed' "$DOCFLAG" || false; fi
 }
 
-@test "doctor Check 15: Verify task WITH a seed → no missing-seed finding" {
+@test "doctor Check 15: Verify task WITH a seed -> no missing-seed finding" {
   build_doctor_consumer
   _write_seed TASK-010
   _write_board <<'EOF'
@@ -139,7 +139,7 @@ EOF
 
 # --- Invariant 2: orphan seed (seed with no board entry) ------------------
 
-@test "doctor Check 15: seed with no board entry → orphan WARNING" {
+@test "doctor Check 15: seed with no board entry -> orphan WARNING" {
   build_doctor_consumer
   _write_seed TASK-999
   seed_doctor_state_files   # board has TASK-001 / BUG-001, not TASK-999
@@ -151,7 +151,7 @@ EOF
 
 # --- Invariant 4: base ID spanning >1 lifecycle column --------------------
 
-@test "doctor Check 15: base ID in two columns (TASK-007 + TASK-007a) → collision WARNING" {
+@test "doctor Check 15: base ID in two columns (TASK-007 + TASK-007a) -> collision WARNING" {
   build_doctor_consumer
   _write_board <<'EOF'
 # Task Board
@@ -182,7 +182,7 @@ EOF
 
 # --- Invariant 5: Ready-for-Review pile-up (NAG) --------------------------
 
-@test "doctor Check 15: >= RFR_STALL_THRESHOLD tasks in Ready for Review → NAG" {
+@test "doctor Check 15: >= RFR_STALL_THRESHOLD tasks in Ready for Review -> NAG" {
   build_doctor_consumer
   {
     echo "# Task Board"; echo; echo "## Feature Lane"; echo
@@ -212,7 +212,7 @@ EOF
 
 # --- Check 13: suffixed-ID flag -------------------------------------------
 
-@test "doctor Check 13: a bracketed suffixed sub-ID → SUFFIXED state-structure WARNING" {
+@test "doctor Check 13: a bracketed suffixed sub-ID -> SUFFIXED state-structure WARNING" {
   build_doctor_consumer
   _write_board <<'EOF'
 # Task Board
@@ -237,7 +237,7 @@ EOF
   grep -q 'TASK-017b' "$DOCFLAG"
 }
 
-@test "doctor Check 13: a bare suffixed sub-ID → SUFFIXED WARNING" {
+@test "doctor Check 13: a bare suffixed sub-ID -> SUFFIXED WARNING" {
   build_doctor_consumer
   _write_board <<'EOF'
 # Task Board

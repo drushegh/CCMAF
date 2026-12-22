@@ -14,21 +14,17 @@ Your status line script, if you have one, moves from
 `.claude/hooks/statusline.sh` to `.claude/statusline.sh`.
 It is all delivered as **one revertible git commit**.
 
-Staying on v1 is fine. Nothing forces the move; the offer simply repeats at
-each session start until you accept or the framework line is retired.
+v1 is retired and gets no new features or fixes, so upgrade when you next open the project.
 
 ## The short version
 
-> Update the framework as usual, then accept the migration offer at your next
-> session start and follow the prompts.
+> Install the plugins, restart, and run `/ccmaf:migrate`.
 
-Everything below is what the prompts do, for the record.
+Everything below is what that command does, for the record.
 
 ## Step by step
 
-1. **Take the v2.0 framework update** (the normal cold-start update check, or
-   by hand: `bash .claude/framework/update/apply-update.sh`). v2.0 is the
-   *bridge* release: it adds the migration tooling and deletes nothing.
+1. **Start from any v1 version.** No v1 update is needed first.
 2. **Install the plugin floor — once per machine, not per project:**
 
    ```bash
@@ -47,10 +43,10 @@ Everything below is what the prompts do, for the record.
    terminal (plugins only load at session start). The migration script
    refuses to run until both are verified — the bundled dangerous-command
    guard is never deleted before its plugin replacement is active.
-3. **Run the migration** (the session does this when you accept the offer):
+3. **Run the migration** with `/ccmaf:migrate`, or by hand from a clone of this repo:
 
    ```bash
-   bash .claude/framework/update/migrate-v2.sh --yes    # --dry-run to preview
+   bash CCMAF/plugins/ccmaf/update/migrate-v2.sh --project your-project --yes    # --dry-run to preview
    ```
 
    What it does, in order: rewrites `.claude/settings.json` (removes the
@@ -58,16 +54,10 @@ Everything below is what the prompts do, for the record.
    status line) → moves `statusline.sh` to `.claude/statusline.sh` → deletes
    the bundled framework copies, recording each in
    `.claude/.migrate-v2-tombstone` → writes `FRAMEWORK_LINE=v2` → commits.
-4. **Close and reopen your IDE or terminal, then tell Claude you're back.**
-   That close-and-reopen *is* the "restart" — nothing else is. In the fresh
-   session Claude runs `/ccmaf:init` itself (it's a plugin command Claude can
-   invoke). Because the v2 line is already written, init runs in **repair
-   mode**: for each scaffold piece that is absent — the bare command aliases
-   (`/build`, `/plan`, …), `.claude/specs/`, the docs scaffold, and so on — it
-   asks whether to restore it or record it as deliberately removed. Answer
-   *restore* for anything you want (the aliases, usually); a *keep removed*
-   answer is remembered in `.claude/.scaffold-removed` and not asked again.
-   You never run `/ccmaf:init` by hand.
+4. **Close and reopen your IDE or terminal**, then run `/ccmaf:update`. It brings the
+   project files up to the current revision and, for each missing piece (the short
+   command names such as `/build`, the docs folders and so on), asks whether to restore
+   it or record it as deliberately removed. Answer *restore* for anything you want.
 5. **Skipped the optional lines in step 2?** The migration output re-prints
    the same sibling block, flagging the ones this project was detected using
    (e.g. `console` if you were Console-opted-in). Paste it in any terminal,
@@ -87,17 +77,11 @@ Everything below is what the prompts do, for the record.
 - **Interrupted?** Check `git status` first — don't wait for a warning. The
   bundled doctor that detects a half-migrated tree is one of the files the
   migration deletes, so once deletions have started nothing flags it for you.
-  - If `.claude/framework/update/migrate-v2.sh` is still on disk, re-run it:
-    the tombstone lets it resume an interrupted run, or finalize one whose v2
-    line is already written.
-  - If `.claude/framework/update/` is already gone, the script deleted itself
-    as its last act and stopped before committing. Everything is done except
-    the commit: review `git status`, stage the migration's changes (not any
-    unrelated edits of yours), and commit them as one commit.
+  - Run `/ccmaf:migrate` again: it resumes an interrupted run, or finishes one that
+    stopped just before its commit.
   - To abandon a half-run migration instead, restore the pre-migration tree
     (`git restore --source=HEAD --staged --worktree -- .`, after saving any
     edits you want to keep and removing `.claude/.migrate-v2-tombstone` if it
-    was never committed), then run it again from a fresh v2.0 update.
-- **Skipping releases:** if you never took v2.0 and update straight into a
-  later release, the updater refuses to apply anything destructive until the
-  migration has run. Un-migrated projects can stay put indefinitely.
+    was never committed), then run it again.
+- **Do not use the old v1 updater to get to v2.** `apply-update.sh` only knows v1. Use
+  `/ccmaf:migrate`.

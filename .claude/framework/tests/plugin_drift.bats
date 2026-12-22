@@ -102,7 +102,7 @@ strip_adaptations() {
 
 # --- completeness meta-test --------------------------------------------------
 
-@test "plugin drift: no unlisted twins — every plugin file with a same-basename .claude/ counterpart is in PAIRS.md" {
+@test "plugin drift: no unlisted twins - every plugin file with a same-basename .claude/ counterpart is in PAIRS.md" {
   local listed f bn rel
   listed="$(grep '^plugins/' "$PAIRS_MD" | awk -F'|' '{print $1}' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')"
   while IFS= read -r f; do

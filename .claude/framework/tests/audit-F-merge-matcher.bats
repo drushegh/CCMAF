@@ -15,7 +15,7 @@ setup() {
 
 _total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | length' "$1"; }
 
-@test "U2: canonical matcher \"\" vs consumer unmatchered group → no double registration" {
+@test "U2: canonical matcher \"\" vs consumer unmatchered group -> no double registration" {
   cat > "$CANON" <<'JSON'
 { "hooks": { "Stop": [ { "matcher": "", "hooks": [ {"type":"command","command":"bash a.sh"} ] } ] } }
 JSON
@@ -29,7 +29,7 @@ JSON
   diff -q "$CONSUMER" "$D/snap.json"
 }
 
-@test "U2: canonical unmatchered vs consumer matcher \"\" group → no double registration" {
+@test "U2: canonical unmatchered vs consumer matcher \"\" group -> no double registration" {
   cat > "$CANON" <<'JSON'
 { "hooks": { "Stop": [ { "hooks": [ {"type":"command","command":"bash a.sh"} ] } ] } }
 JSON
@@ -88,7 +88,7 @@ JSON
   diff -q "$CONSUMER" "$D/snap.json"
 }
 
-@test "U2: --dry-run on a complete consumer → no-change message" {
+@test "U2: --dry-run on a complete consumer -> no-change message" {
   cat > "$CANON" <<'JSON'
 { "hooks": { "Stop": [ { "hooks": [ {"type":"command","command":"bash a.sh"} ] } ] } }
 JSON

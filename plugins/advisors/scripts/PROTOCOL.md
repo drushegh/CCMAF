@@ -116,7 +116,7 @@ orchestrator-state rule — cite verbatim, never reconstruct):
 
 ## Verdicts (verbatim)
 | advisor | attestation | model | verdict (quoted one-liner) |
-| sol   | client-attested | gpt-5.6-sol    | "…" |
+| sol   | client-attested | gpt-6.2-sol    | "…" |
 | fable | server-attested | claude-fable-5-2 | "…" |
 
 ## Disagreements (the expensive information — first)

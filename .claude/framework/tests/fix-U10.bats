@@ -51,7 +51,7 @@ _mangle() { printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'; }
   [[ "$output" != *"ambiguous"* ]]
 }
 
-@test "instinct-miner: two basename-suffix matches (no exact dir) → refuse, don't guess" {
+@test "instinct-miner: two basename-suffix matches (no exact dir) -> refuse, don't guess" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   [ "${BASH_VERSINFO[0]}" -ge 4 ] || skip "bash 4 required"
   base="$(_mangle "$(basename "$REPO")")"

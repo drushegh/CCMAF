@@ -66,6 +66,17 @@ if [[ -n "$CODEX" ]]; then
     VERSION=""
     bad "A4 version: '$CODEX --version' failed — binary present but not runnable."
   fi
+  MIN="$(semver_token "$(registry_get providers.codex min_version || true)")"
+  VER_NOW="$(semver_token "$VERSION")"
+  if [[ -n "$MIN" && -n "$VER_NOW" ]] \
+     && [[ "$(printf '%s\n%s\n' "$MIN" "$VER_NOW" | sort -V | head -n 1)" != "$MIN" ]]; then
+    bad "A4 version: codex $VER_NOW is older than $MIN, which the pinned models need. Run: codex update"
+  fi
+  # The registry belongs to the user, so an old model id is reported, never rewritten.
+  for a in sol terra luna; do
+    m="$(registry_get "advisors.$a" model || true)"
+    case "$m" in gpt-5*) warn "models: $a is still set to $m, a legacy model. Current ids are in the plugin's advisors.template.toml; edit $(advisors_registry_path)." ;; esac
+  done
   PIN="$(registry_get providers.codex version_pin || true)"
   if [[ -z "$PIN" ]]; then
     warn "A4 pin: [providers.codex] version_pin is BLANK. Record '$VERSION' in $(advisors_registry_path)"

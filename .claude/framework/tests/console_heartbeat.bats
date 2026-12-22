@@ -44,7 +44,7 @@ hbrun() {
   CCMAF_CONSOLE_STATE_DIR="$STATE" hookrun "$HOOKS/console-heartbeat.sh" "$1"
 }
 
-@test "heartbeat: NOT opted in → no-op, registry untouched, UPS emits {}" {
+@test "heartbeat: NOT opted in -> no-op, registry untouched, UPS emits {}" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   _write_match_entry 6201
   run hbrun '{"hook_event_name":"UserPromptSubmit","session_id":"s1"}'
@@ -53,7 +53,7 @@ hbrun() {
   [ ! "$REG/6201.json" -nt "$REPO/.ref" ]   # untouched (still 2020 < ref)
 }
 
-@test "heartbeat: opted in (.console-enabled) → matching entry touched, non-match untouched" {
+@test "heartbeat: opted in (.console-enabled) -> matching entry touched, non-match untouched" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   touch "$REPO/.claude/.console-enabled"
   _write_match_entry 6201
@@ -73,7 +73,7 @@ hbrun() {
   [ "$REG/6201.json" -nt "$REPO/.ref" ]
 }
 
-@test "heartbeat: throttle — immediate second fire does not re-touch" {
+@test "heartbeat: throttle - immediate second fire does not re-touch" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   touch "$REPO/.claude/.console-enabled"
   _write_match_entry 6201
@@ -86,7 +86,7 @@ hbrun() {
   [ ! "$REG/6201.json" -nt "$REPO/.ref" ]            # NOT re-touched
 }
 
-@test "heartbeat: disabled via CLAUDE_DISABLED_HOOKS → no touch, exit 0" {
+@test "heartbeat: disabled via CLAUDE_DISABLED_HOOKS -> no touch, exit 0" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   touch "$REPO/.claude/.console-enabled"
   _write_match_entry 6201
@@ -104,7 +104,7 @@ hbrun() {
   [ ! "$REG/6201.json" -nt "$REPO/.ref" ]
 }
 
-@test "heartbeat: opted in but no Console state dir → clean no-op, {} on UPS" {
+@test "heartbeat: opted in but no Console state dir -> clean no-op, {} on UPS" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   touch "$REPO/.claude/.console-enabled"
   CCMAF_CONSOLE_STATE_DIR="$BATS_TEST_TMPDIR/nope" \
@@ -113,7 +113,7 @@ hbrun() {
   [ "$output" = "{}" ]
 }
 
-@test "heartbeat: opted in, Console running but no matching project entry → no-op" {
+@test "heartbeat: opted in, Console running but no matching project entry -> no-op" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   touch "$REPO/.claude/.console-enabled"
   _write_other_entry 6202                            # a different project's console
@@ -122,7 +122,7 @@ hbrun() {
   [ ! "$REG/6202.json" -nt "$REPO/.ref" ]
 }
 
-@test "heartbeat: garbage stdin → fail-open (exit 0)" {
+@test "heartbeat: garbage stdin -> fail-open (exit 0)" {
   touch "$REPO/.claude/.console-enabled"
   run hbrun 'not json {{{'
   [ "$status" -eq 0 ]

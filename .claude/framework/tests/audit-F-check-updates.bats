@@ -49,7 +49,7 @@ EOF
   [ "$status" -eq 3 ]
 }
 
-@test "U3: clone failure after ls-remote → exit 4, last git error line + SSH hint" {
+@test "U3: clone failure after ls-remote -> exit 4, last git error line + SSH hint" {
   build_upstream
   build_consumer
   _install_failing_clone_shim
@@ -63,7 +63,7 @@ EOF
   grep -q "PENDING-789" "$CFLAG"               # DA-C4: pending flag untouched
 }
 
-@test "U3: non-SSH clone failure → exit 4 with git's message, no SSH hint" {
+@test "U3: non-SSH clone failure -> exit 4 with git's message, no SSH hint" {
   build_upstream
   build_consumer
   local real_git; real_git="$(command -v git)"

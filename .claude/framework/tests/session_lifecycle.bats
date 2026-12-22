@@ -54,7 +54,7 @@ _write_cold_transcript() {
   [ "$output" = "{}" ]
 }
 
-@test "reanchor: disabled → empty object, exit 0" {
+@test "reanchor: disabled -> empty object, exit 0" {
   CLAUDE_DISABLED_HOOKS=reanchor run hookrun "$HOOKS/session-reanchor.sh" '{"source":"compact"}'
   [ "$status" -eq 0 ]
   [ "$output" = "{}" ]
@@ -66,7 +66,7 @@ _write_cold_transcript() {
   [ "$output" = "{}" ]
 }
 
-@test "reanchor: garbage stdin → fail-open empty object" {
+@test "reanchor: garbage stdin -> fail-open empty object" {
   run hookrun "$HOOKS/session-reanchor.sh" 'not json {{{'
   [ "$status" -eq 0 ]
   [ "$output" = "{}" ]
@@ -102,20 +102,20 @@ _write_cold_transcript() {
   ! ls "$REPO"/.claude/.precompact-snapshot/*.patch >/dev/null 2>&1 || false
 }
 
-@test "precompact: clean committed tree → marker still written, exit 0" {
+@test "precompact: clean committed tree -> marker still written, exit 0" {
   ( cd "$REPO" && touch code.txt && git add -A && git commit -qm seed )
   run hookrun "$HOOKS/precompact-snapshot.sh" '{"trigger":"auto"}'
   [ "$status" -eq 0 ]
   [ -f "$REPO/.claude/.last-compaction" ]
 }
 
-@test "precompact: disabled → no marker, exit 0" {
+@test "precompact: disabled -> no marker, exit 0" {
   CLAUDE_DISABLED_HOOKS=precompact-snapshot run hookrun "$HOOKS/precompact-snapshot.sh" '{"trigger":"manual"}'
   [ "$status" -eq 0 ]
   [ ! -f "$REPO/.claude/.last-compaction" ]
 }
 
-@test "precompact: garbage stdin → fail-open exit 0 (still writes a marker)" {
+@test "precompact: garbage stdin -> fail-open exit 0 (still writes a marker)" {
   run hookrun "$HOOKS/precompact-snapshot.sh" 'garbage{{{'
   [ "$status" -eq 0 ]
   [ -f "$REPO/.claude/.last-compaction" ]
@@ -130,20 +130,20 @@ _write_cold_transcript() {
   grep -rq "SUMMARY-MARKER-XYZ" "$REPO/.claude/.compaction-archive/"
 }
 
-@test "postcompact: missing compact_summary → still exit 0, records placeholder" {
+@test "postcompact: missing compact_summary -> still exit 0, records placeholder" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   run hookrun "$HOOKS/postcompact-archive.sh" '{"trigger":"auto"}'
   [ "$status" -eq 0 ]
   grep -rq "no compact_summary" "$REPO/.claude/.compaction-archive/"
 }
 
-@test "postcompact: disabled → no archive, exit 0" {
+@test "postcompact: disabled -> no archive, exit 0" {
   CLAUDE_DISABLED_HOOKS=postcompact-archive run hookrun "$HOOKS/postcompact-archive.sh" '{"compact_summary":"x"}'
   [ "$status" -eq 0 ]
   [ ! -d "$REPO/.claude/.compaction-archive" ]
 }
 
-@test "postcompact: garbage stdin → fail-open exit 0" {
+@test "postcompact: garbage stdin -> fail-open exit 0" {
   run hookrun "$HOOKS/postcompact-archive.sh" 'garbage{{{'
   [ "$status" -eq 0 ]
 }
@@ -175,7 +175,7 @@ _write_cold_transcript() {
   [ "$output" = "{}" ]
 }
 
-@test "watermark: missing transcript → silent (no estimate possible)" {
+@test "watermark: missing transcript -> silent (no estimate possible)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   run hookrun "$HOOKS/checkpoint-watermark.sh" '{"hook_event_name":"UserPromptSubmit","session_id":"s1","transcript_path":"nope.jsonl"}'
   [ "$status" -eq 0 ]
@@ -241,7 +241,7 @@ _write_cold_transcript() {
   [[ "$output" == *"Context at"* ]]
 }
 
-@test "watermark: transcript present but no usage object → silent" {
+@test "watermark: transcript present but no usage object -> silent" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   printf '%s\n' '{"type":"user","message":{"role":"user","content":"hi"}}' > "$REPO/transcript.jsonl"
   run hookrun "$HOOKS/checkpoint-watermark.sh" '{"hook_event_name":"UserPromptSubmit","session_id":"nou","transcript_path":"transcript.jsonl"}'
@@ -249,7 +249,7 @@ _write_cold_transcript() {
   [ "$output" = "{}" ]
 }
 
-@test "watermark: malformed transcript content → fail-open silent" {
+@test "watermark: malformed transcript content -> fail-open silent" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   printf 'not json at all {{{ garbage no usage here' > "$REPO/transcript.jsonl"
   run hookrun "$HOOKS/checkpoint-watermark.sh" '{"hook_event_name":"UserPromptSubmit","session_id":"mal","transcript_path":"transcript.jsonl"}'
@@ -257,7 +257,7 @@ _write_cold_transcript() {
   [ "$output" = "{}" ]
 }
 
-@test "watermark: disabled → silent on UserPromptSubmit" {
+@test "watermark: disabled -> silent on UserPromptSubmit" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   _write_hot_transcript
   CLAUDE_DISABLED_HOOKS=checkpoint-watermark run hookrun "$HOOKS/checkpoint-watermark.sh" '{"hook_event_name":"UserPromptSubmit","session_id":"s1","transcript_path":"transcript.jsonl"}'
@@ -271,7 +271,7 @@ _write_cold_transcript() {
   [ "$output" = "{}" ]
 }
 
-@test "watermark: garbage stdin → fail-open exit 0" {
+@test "watermark: garbage stdin -> fail-open exit 0" {
   run hookrun "$HOOKS/checkpoint-watermark.sh" 'garbage{{{'
   [ "$status" -eq 0 ]
 }

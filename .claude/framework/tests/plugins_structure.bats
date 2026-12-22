@@ -143,3 +143,8 @@ setup() {
     done
   done
 }
+
+@test "every test name is plain ASCII (Git Bash silently skips the others)" {
+  run env LC_ALL=C grep -nE '^@test.*[^ -~]' "$FW_REPO_ROOT"/.claude/framework/tests/*.bats
+  [ "$status" -eq 1 ]
+}

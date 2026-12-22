@@ -112,7 +112,7 @@ EOF
   [[ "$output" == *"migrate-v2.sh"* ]]
 }
 
-@test "U11 check-updates: structural backstop — guard entry vanishing upstream also suppresses the flag" {
+@test "U11 check-updates: structural backstop - guard entry vanishing upstream also suppresses the flag" {
   build_upstream
   echo ".claude/hooks/block-dangerous-commands.py" >> "$UPSTREAM/.claude/framework/update/framework-manifest.txt"
   git -C "$UPSTREAM" add -A && git -C "$UPSTREAM" commit -qm "v2 lists the guard"

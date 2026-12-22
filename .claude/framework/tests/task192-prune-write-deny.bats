@@ -71,9 +71,11 @@ _valid_json() { # jq if present, else node
   run bash "$PRUNE" "$S"
   [ "$status" -eq 0 ]
   [[ "$output" == *"removed 2 redundant"* ]]
-  # every line still CRLF (no bare LF lines)
-  [ "$(grep -c $'\r$' "$S")" -eq "$(wc -l < "$S")" ]
-  grep -q $'"Write(orphan/\\*\\*)"\r$' "$S"
+  # every line still CRLF (no bare LF lines). CRs are made visible first: Git Bash
+  # grep drops them, so matching \r directly never works on Windows.
+  shown="$(tr '\r' '~' < "$S")"
+  [ "$(grep -c '~$' <<<"$shown")" -eq "$(wc -l < "$S")" ]
+  grep -q '"Write(orphan/\*\*)"~$' <<<"$shown"
   _valid_json "$S"
 }
 

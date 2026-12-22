@@ -49,13 +49,13 @@ setup() {
 
 # --- normalize_tool_path (DA-H1) --------------------------------------
 
-@test "normalize_tool_path: Windows backslash drive path → POSIX" {
+@test "normalize_tool_path: Windows backslash drive path -> POSIX" {
   . "$HOOKS/lib/hook-common.sh"
   result=$(normalize_tool_path 'F:\Git\proj\package.json')
   [ "$result" = "/f/Git/proj/package.json" ]
 }
 
-@test "normalize_tool_path: Windows forward-slash drive path → POSIX" {
+@test "normalize_tool_path: Windows forward-slash drive path -> POSIX" {
   . "$HOOKS/lib/hook-common.sh"
   result=$(normalize_tool_path 'C:/Users/dev/x.py')
   [ "$result" = "/c/Users/dev/x.py" ]
@@ -97,7 +97,7 @@ EOF
   [ -z "$output" ]
 }
 
-@test "resolve_python: no candidate resolves at all → failure, empty output" {
+@test "resolve_python: no candidate resolves at all -> failure, empty output" {
   run resolve_python this-does-not-exist-anywhere-xyz123
   [ "$status" -eq 1 ]
   [ -z "$output" ]
@@ -141,7 +141,7 @@ EOF
   [ "$result" = "$BATS_TEST_TMPDIR/proj" ]
 }
 
-@test "nearest_package_json_dir: none found within the ceiling → empty, failure status" {
+@test "nearest_package_json_dir: none found within the ceiling -> empty, failure status" {
   mkdir -p "$BATS_TEST_TMPDIR/noproj/src"
   run nearest_package_json_dir "$BATS_TEST_TMPDIR/noproj/src" "$BATS_TEST_TMPDIR/noproj"
   [ "$status" -eq 1 ]

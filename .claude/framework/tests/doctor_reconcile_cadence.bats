@@ -90,7 +90,7 @@ _set_watermark_epoch() {  # <epoch>
   grep -q 'reconcile due (5 tasks entered Done' "$DOCFLAG"
 }
 
-@test "doctor Check 14: no /reconcile has ever run (watermark absent) — silent, no crash" {
+@test "doctor Check 14: no /reconcile has ever run (watermark absent) - silent, no crash" {
   build_doctor_consumer
   _write_tasks_done 9   # comfortably over threshold if the guard clause were missing
   run run_doctor
@@ -98,7 +98,7 @@ _set_watermark_epoch() {  # <epoch>
   if [ -f "$DOCFLAG" ]; then ! grep -q '\[reconcile\]' "$DOCFLAG" || false; fi
 }
 
-@test "doctor Check 14: watermark present but TASKS.md absent — silent, no crash" {
+@test "doctor Check 14: watermark present but TASKS.md absent - silent, no crash" {
   build_doctor_consumer
   _set_watermark_epoch "$(date +%s)"
   # deliberately no TASKS.md at all
@@ -107,7 +107,7 @@ _set_watermark_epoch() {  # <epoch>
   if [ -f "$DOCFLAG" ]; then ! grep -q '\[reconcile\]' "$DOCFLAG" || false; fi
 }
 
-@test "doctor Check 14: watermark predates all TASKS.md history — still NAGs, no crash (regression: silent-never-nag)" {
+@test "doctor Check 14: watermark predates all TASKS.md history - still NAGs, no crash (regression: silent-never-nag)" {
   build_doctor_consumer
   _set_watermark_epoch 946684800   # 2000-01-01 — before any commit in this fixture
   _write_tasks_done 5              # working-tree only; no commit before the watermark exists at all
@@ -117,7 +117,7 @@ _set_watermark_epoch() {  # <epoch>
   grep -q 'reconcile due (5 tasks entered Done' "$DOCFLAG"
 }
 
-@test "doctor Check 14: deletion-commit baseline — still NAGs, no crash (regression: bare-return-under-pipefail)" {
+@test "doctor Check 14: deletion-commit baseline - still NAGs, no crash (regression: bare-return-under-pipefail)" {
   build_doctor_consumer
   _write_tasks_done 2
   _commit_doc "add tasks"

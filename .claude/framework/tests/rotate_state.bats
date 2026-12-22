@@ -78,7 +78,7 @@ EOF
   ! grep -q '\[BUG-1\]' "$REPO/.claude/archive/TASKS-archive.md" || false
 }
 
-@test "rotate-state: keep window is per Done section — each lane archives only beyond its own newest KEEP" {
+@test "rotate-state: keep window is per Done section - each lane archives only beyond its own newest KEEP" {
   cat > "$REPO/.claude/TASKS.md" <<'EOF'
 # Task Board
 ## Feature Lane

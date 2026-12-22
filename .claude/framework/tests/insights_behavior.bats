@@ -41,7 +41,7 @@ setup() {
   grep -q '"suggestion":0' "$REPO/.claude/telemetry/events.jsonl"
 }
 
-@test "instinct-miner: mines only genuine human turns — tool results, meta, sidechain, injected context all excluded (TASK-033)" {
+@test "instinct-miner: mines only genuine human turns - tool results, meta, sidechain, injected context all excluded (TASK-033)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   cp "$FW_REPO_ROOT/.claude/framework/insights/instinct-miner.sh" \
      "$REPO/.claude/framework/insights/"
@@ -113,7 +113,7 @@ EOF
   [[ "$output" != *"old-session-noise"* ]]
 }
 
-@test "session-summary: fail-soft — no events file and no jq both yield one advisory line, exit 0" {
+@test "session-summary: fail-soft - no events file and no jq both yield one advisory line, exit 0" {
   cp "$FW_REPO_ROOT/.claude/framework/insights/session-summary.sh" \
      "$REPO/.claude/framework/insights/"
   rm -f "$REPO/.claude/telemetry/events.jsonl"
@@ -122,7 +122,7 @@ EOF
   [[ "$output" == *"telemetry unavailable"* ]]
 }
 
-@test "session-summary: no cost-tracker marker — whole file is the window, prev cost n/a" {
+@test "session-summary: no cost-tracker marker - whole file is the window, prev cost n/a" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   cp "$FW_REPO_ROOT/.claude/framework/insights/session-summary.sh" \
      "$REPO/.claude/framework/insights/"
@@ -134,7 +134,7 @@ EOF
   [[ "$output" == *"prev session cost n/a (no marker)"* ]]
 }
 
-@test "session-summary: v2 stream windows by session_id — mid-session marker does NOT split (TASK-021)" {
+@test "session-summary: v2 stream windows by session_id - mid-session marker does NOT split (TASK-021)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   cp "$FW_REPO_ROOT/.claude/framework/insights/session-summary.sh" \
      "$REPO/.claude/framework/insights/"
@@ -159,7 +159,7 @@ EOF
   [[ "$output" == *"prev session 100 tool calls"* ]]
 }
 
-@test "rollup: v2 session structure — sessions, schema_mix, by_session; malformed line tolerated (TASK-021)" {
+@test "rollup: v2 session structure - sessions, schema_mix, by_session; malformed line tolerated (TASK-021)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   # Mixed v1 + v2 stream with a garbage line: v1 events count in by_hook
   # but contribute nothing to by_session; the garbage line is dropped,
@@ -183,7 +183,7 @@ EOF
   jq -e '.by_hook.format.outcomes.skipped == 1' "$M"
 }
 
-@test "push-state: no upstream → branch + advisory line, exit 0 (TASK-040)" {
+@test "push-state: no upstream -> branch + advisory line, exit 0 (TASK-040)" {
   cp "$FW_REPO_ROOT/.claude/framework/insights/push-state.sh" \
      "$REPO/.claude/framework/insights/" 2>/dev/null || {
     mkdir -p "$REPO/.claude/framework/insights"

@@ -1,8 +1,8 @@
 ---
-description: Advisory Luna consultation - gpt-5.6-luna via the codex CLI (ChatGPT sub), verified fail-closed
+description: Advisory Luna consultation - GPT Luna via the codex CLI (ChatGPT sub), verified fail-closed
 ---
 
-Run an **advisory Luna consultation** — the **`gpt-5.6-luna`** model via the OpenAI `codex`
+Run an **advisory Luna consultation** — the GPT Luna model set in `advisors.toml` (ships as `gpt-6-luna`), via the OpenAI `codex`
 CLI on your **ChatGPT subscription** (not the metered API). Luna is a codex-family advisor
 sibling of `/advisors:sol` (bare `/sol` resolves only where the bundled CCMAF commands are
 installed); use it for a second independent take, or when its profile suits the question.

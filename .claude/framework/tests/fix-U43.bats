@@ -274,7 +274,7 @@ assert not any("this Bash command was NOT screened" in c for _, c in hooks), "sk
 
 # --- Round 4: heredoc skip is an ALLOWLIST (fail-closed) -------------------
 
-@test "U43 guard: a heredoc inside \$(…) whose output is EXECUTED is judged (bash -c / sh -c / eval)" {
+@test "U43 guard: a heredoc inside \$(...) whose output is EXECUTED is judged (bash -c / sh -c / eval)" {
   [ -n "$PYTHON" ] || skip "python not available"
   _expect 2 Bash $'bash -c "$(cat <<\'EOF\'\nrm -rf /\nEOF\n)"' \
     $'eval "$(cat <<EOF\nrm -rf /\nEOF\n)"' $'sudo sh -c "$(cat <<EOF\nrm -rf /\nEOF\n)"' \
@@ -290,7 +290,7 @@ assert not any("this Bash command was NOT screened" in c for _, c in hooks), "sk
     $'cat <<EOF >x.sh; bash x.sh\nrm -rf /\nEOF' $'python3 - <<EOF\nx\nEOF\nrm -rf /'
 }
 
-@test "U43 guard: '<<WORD' inside quotes, after a # comment or inside \$((…)) hides nothing" {
+@test "U43 guard: '<<WORD' inside quotes, after a # comment or inside \$((...)) hides nothing" {
   [ -n "$PYTHON" ] || skip "python not available"
   _expect 2 Bash $'echo "x <<EOF"\nrm -rf /\nEOF' $'echo hi # <<EOF\nrm -rf /\nEOF' \
     $'echo \'<<EOF\'\nrm -rf ~\nEOF' $'# <<EOF\nrm -rf /' $'echo $((1<<EOF))\nrm -rf /' \

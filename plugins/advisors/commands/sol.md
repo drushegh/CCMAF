@@ -1,9 +1,9 @@
 ---
-description: Advisory Sol consultation - gpt-5.6-sol via the codex CLI (ChatGPT sub), verified fail-closed
+description: Advisory Sol consultation - GPT Sol via the codex CLI (ChatGPT sub), verified fail-closed
 ---
 
 Run an **advisory Sol consultation** — a design / architecture / workflow second opinion from
-the **`gpt-5.6-sol`** model via the OpenAI **`codex` CLI**, billed to your **ChatGPT
+the GPT Sol model set in `advisors.toml` (ships as `gpt-6.2-sol`), via the OpenAI **`codex` CLI**, billed to your **ChatGPT
 subscription (NOT the metered API)**. This is the codex-provider sibling of `/advisors:fable`
 (bare `/fable` resolves only where the bundled CCMAF commands are installed), for when
 Fable is unavailable or when you want a second, independent advisor.
@@ -17,7 +17,7 @@ directory, so its agency is caged by construction.
 
 ## Config
 The advisor is defined in the **consumer-owned** registry `advisors.toml` (project `.claude/` override, else `~/.claude/`) (row
-`[advisors.sol]` → `provider="codex"`, `model="gpt-5.6-sol"`, `effort`); first use creates it
+`[advisors.sol]` → `provider="codex"`, `model`, `effort`); first use creates it
 from the shipped template (Step 0). `${CLAUDE_PLUGIN_ROOT}/scripts/`
 ships the driver + verifier + preflight. See `${CLAUDE_PLUGIN_ROOT}/scripts/PROTOCOL.md`.
 
@@ -64,11 +64,11 @@ When it completes, read `_advisors/<topic>/.run-sol/status` (OK / TIMEOUT / ERRO
 ## Step 4 — Verify + promote (fail-closed)
 Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-sol.sh" sol <topic> <NONCE>`.
 - **PASS** → promote `.run-sol/last.txt` to `_advisors/<topic>/turns/<NNN>-sol.md` (zero-padded
-  next N), append it into `conversation.md`, and relay Sol's take to the user. **Always relay the
+  next N), append it into `conversation.md`, and relay Sol's take to the user, naming the model the verifier printed. **Always relay the
   verifier's client-attestation caveat** — a Sol PASS proves the model was *requested* + a
-  response produced, not that the server *served* `gpt-5.6-sol` (weaker than Fable's
+  response produced, not that the server *served* it (weaker than Fable's
   server-attested verify).
-- **FAIL** → discard the turn, tell the user it could not be verified as `gpt-5.6-sol`, paste the
+- **FAIL** → discard the turn, tell the user it could not be verified as the registry model, paste the
   FAIL reason, and offer to retry or use `/advisors:fable`. NEVER promote or relay an unverified turn.
 
 ## Step 5 — Continue or close

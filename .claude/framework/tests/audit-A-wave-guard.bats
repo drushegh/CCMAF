@@ -52,7 +52,7 @@ guard() { run hookrun "$WG" "$(ev "$1")"; }
   [ "$status" -eq 0 ]
 }
 
-@test "wave-guard: opt-in only — unset flag is a no-op even with markers armed" {
+@test "wave-guard: opt-in only - unset flag is a no-op even with markers armed" {
   arm TASK-1 TASK-2
   unset CCMAF_WAVE_GUARD
   guard "git add -A"
@@ -70,7 +70,11 @@ guard() { run hookrun "$WG" "$(ev "$1")"; }
 @test "wave-guard: no-jq fallback still extracts the command" {
   arm TASK-1 TASK-2
   FAKEBIN="$BATS_TEST_TMPDIR/nojq"; mkdir -p "$FAKEBIN"
-  for t in bash cat find wc tr sed grep; do ln -s "$(command -v $t)" "$FAKEBIN/$t"; done
+  # Wrappers, not symlinks: Git Bash copies on `ln -s`, and a copied tool cannot load its DLLs.
+  for t in bash cat find wc tr sed grep; do
+    printf '#!%s\nexec "%s" "$@"\n' "$(command -v bash)" "$(command -v "$t")" > "$FAKEBIN/$t"
+    chmod +x "$FAKEBIN/$t"
+  done
   printf '%s' '{"session_id":"s1","tool_input":{"command":"git add -A","description":"stage"}}' > "$REPO/event.json"
   run bash -c "cd '$REPO' && PATH='$FAKEBIN' bash '$WG' < '$REPO/event.json'"
   [ "$status" -eq 2 ]

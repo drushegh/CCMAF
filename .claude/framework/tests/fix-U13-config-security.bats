@@ -24,22 +24,22 @@ hidden_fires() {
   done
 }
 
-@test "config-security U13: bidi isolate U+2066 (LRI) → CRITICAL" {
+@test "config-security U13: bidi isolate U+2066 (LRI) -> CRITICAL" {
   printf '# Project\nsafe \xe2\x81\xa6text\n' > "$REPO/CLAUDE.md"
   hidden_fires
 }
 
-@test "config-security U13: bidi isolate U+2069 (PDI) → CRITICAL" {
+@test "config-security U13: bidi isolate U+2069 (PDI) -> CRITICAL" {
   printf '# Project\nsafe \xe2\x81\xa9text\n' > "$REPO/CLAUDE.md"
   hidden_fires
 }
 
-@test "config-security U13: Unicode Tag character U+E0041 → CRITICAL" {
+@test "config-security U13: Unicode Tag character U+E0041 -> CRITICAL" {
   printf '# Project\nsafe \xf3\xa0\x81\x81text\n' > "$REPO/CLAUDE.md"
   hidden_fires
 }
 
-@test "config-security U13: Unicode Tag character U+E0001 → CRITICAL" {
+@test "config-security U13: Unicode Tag character U+E0001 -> CRITICAL" {
   printf '# Project\nsafe \xf3\xa0\x80\x81text\n' > "$REPO/CLAUDE.md"
   hidden_fires
 }

@@ -224,7 +224,7 @@ _events() {  # <count> <hook> <reason>
   done >> "$DOC/.claude/telemetry/events.jsonl"
 }
 
-@test "C13: >100 tool-ineligible skips → WARNING naming the hook's registration" {
+@test "C13: >100 tool-ineligible skips -> WARNING naming the hook's registration" {
   _events 150 lint tool-ineligible
   run run_pdoctor
   # shellcheck disable=SC2016  # literal backticks in the expected text
@@ -232,7 +232,7 @@ _events() {  # <count> <hook> <reason>
   grep -q 'matcher' "$DOCFLAG"
 }
 
-@test "C13: ~100% no-tool over >=500 admissions → two-branch NAG (never auto-diagnosed)" {
+@test "C13: ~100% no-tool over >=500 admissions -> two-branch NAG (never auto-diagnosed)" {
   _events 600 format no-tool
   run run_pdoctor
   # shellcheck disable=SC2016  # literal backticks in the expected text
@@ -252,14 +252,14 @@ _events() {  # <count> <hook> <reason>
 
 # --- A16: project agents lacking the Skill tool ----------------------------
 
-@test "A16: a project agent whose tools: allowlist omits Skill → INFO" {
+@test "A16: a project agent whose tools: allowlist omits Skill -> INFO" {
   mkdir -p "$DOC/.claude/agents"
   printf -- '---\nname: my-agent\ntools: Read, Grep, Glob\n---\nbody\n' > "$DOC/.claude/agents/my-agent.md"
   run run_pdoctor
   grep -q 'INFO\*\* — \[agent-skills\].*\.claude/agents/my-agent\.md' "$DOCFLAG"
 }
 
-@test "A16 control: Skill present (inline or YAML list), no tools: line, or framework/council copies → silent" {
+@test "A16 control: Skill present (inline or YAML list), no tools: line, or framework/council copies -> silent" {
   mkdir -p "$DOC/.claude/agents/framework" "$DOC/.claude/agents/council"
   printf -- '---\nname: a\ntools: Read, Skill\n---\n' > "$DOC/.claude/agents/a.md"
   printf -- '---\nname: b\ntools:\n  - Read\n  - Skill\n---\n' > "$DOC/.claude/agents/b.md"

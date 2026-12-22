@@ -23,8 +23,8 @@ consumer content.
    run it and start a new session (plugin installs load at session start),
    and STOP. Init never scaffolds an unguarded project.
 2. **v1 refusal:** if `.claude/.framework-version` exists WITHOUT a
-   `FRAMEWORK_LINE=v2` line, STOP: "this is a v1-line CCMAF project — run the
-   v2 migration (migrate-v2.sh ships with the v2.0 update), not /ccmaf:init.
+   `FRAMEWORK_LINE=v2` line, STOP: "this is a v1-line CCMAF project — run
+   /ccmaf:migrate, not /ccmaf:init.
    Init on a live v1 project would strand its bundled hook registrations."
    **Dev-repo refusal:** if `.claude/.framework-dev-repo` exists, STOP —
    this is the framework's own dev repo (it IS the upstream); its

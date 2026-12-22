@@ -266,7 +266,7 @@ _touch_epoch() {  # <epoch> <file>
 # block-dangerous-commands.py cannot run at all (settings.json's PreToolUse
 # wrapper selects it), so this must warn LOUDLY instead of silently no-op.
 
-@test "guard-interpreter-check: a working interpreter on PATH → silent, exit 0" {
+@test "guard-interpreter-check: a working interpreter on PATH -> silent, exit 0" {
   [ -n "$PYTHON" ] || skip "python not available"
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   run hookrun "$HOOKS/guard-interpreter-check.sh" '{"source":"startup"}'
@@ -274,7 +274,7 @@ _touch_epoch() {  # <epoch> <file>
   [ "$output" = "{}" ]
 }
 
-@test "guard-interpreter-check: no working interpreter on PATH → loud systemMessage + additionalContext warning" {
+@test "guard-interpreter-check: no working interpreter on PATH -> loud systemMessage + additionalContext warning" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   # Shadow python3/python with stubs that resolve on PATH but fail to
   # execute (the Windows-Store-alias-with-no-real-Python-installed
@@ -299,7 +299,7 @@ EOF
   echo "$output" | jq -e '(.systemMessage | length > 0) and (.hookSpecificOutput.additionalContext | length > 0) and .hookSpecificOutput.hookEventName == "SessionStart"'
 }
 
-@test "guard-interpreter-check: disabled → empty object, exit 0 regardless of interpreter availability" {
+@test "guard-interpreter-check: disabled -> empty object, exit 0 regardless of interpreter availability" {
   CLAUDE_DISABLED_HOOKS=guard-interpreter-check run hookrun "$HOOKS/guard-interpreter-check.sh" '{"source":"startup"}'
   [ "$status" -eq 0 ]
   [ "$output" = "{}" ]
@@ -312,7 +312,7 @@ EOF
   [ "$output" = "{}" ]
 }
 
-@test "guard-interpreter-check: garbage stdin → fail-open, no crash" {
+@test "guard-interpreter-check: garbage stdin -> fail-open, no crash" {
   run hookrun "$HOOKS/guard-interpreter-check.sh" 'not json {{{'
   [ "$status" -eq 0 ]
 }
@@ -349,7 +349,7 @@ EOF
   [ "$a" != "$b" ]
 }
 
-@test "session-start-marker: no session_id in the payload → legacy unsuffixed marker" {
+@test "session-start-marker: no session_id in the payload -> legacy unsuffixed marker" {
   ( cd "$REPO" && touch code.txt && git add -A && git commit -qm seed )
   run hookrun "$HOOKS/session-start-marker.sh" '{"source":"startup"}'
   [ "$status" -eq 0 ]
@@ -379,20 +379,20 @@ EOF
   [ -f "$REPO/.claude/.session-start-commit.sess-live" ]
 }
 
-@test "session-start-marker: no commits yet → no marker written, exit 0" {
+@test "session-start-marker: no commits yet -> no marker written, exit 0" {
   run hookrun "$HOOKS/session-start-marker.sh" '{"source":"startup"}'
   [ "$status" -eq 0 ]
   [ ! -f "$REPO/.claude/.session-start-commit" ]
 }
 
-@test "session-start-marker: disabled → no marker written, exit 0" {
+@test "session-start-marker: disabled -> no marker written, exit 0" {
   ( cd "$REPO" && touch code.txt && git add -A && git commit -qm seed )
   CLAUDE_DISABLED_HOOKS=session-start-marker run hookrun "$HOOKS/session-start-marker.sh" '{"source":"startup"}'
   [ "$status" -eq 0 ]
   [ ! -f "$REPO/.claude/.session-start-commit" ]
 }
 
-@test "session-start-marker: garbage stdin → fail-open, still writes the (legacy) marker" {
+@test "session-start-marker: garbage stdin -> fail-open, still writes the (legacy) marker" {
   ( cd "$REPO" && touch code.txt && git add -A && git commit -qm seed )
   run hookrun "$HOOKS/session-start-marker.sh" 'not json {{{'
   [ "$status" -eq 0 ]
@@ -413,7 +413,7 @@ EOF
   [ "$output" = "{}" ]
 }
 
-@test "filter-test-output: disabled → passthrough" {
+@test "filter-test-output: disabled -> passthrough" {
   CLAUDE_DISABLED_HOOKS=filter-test-output run hookrun "$HOOKS/filter-test-output.sh" '{"tool_input":{"command":"npm test"}}'
   [ "$status" -eq 0 ]
   [ "$output" = "{}" ]
@@ -492,12 +492,12 @@ EOF
 
 # --- auto-format.sh / auto-lint.sh (PostToolUse) ---------------------
 
-@test "auto-format: no file path → clean no-op exit 0" {
+@test "auto-format: no file path -> clean no-op exit 0" {
   run hookrun "$HOOKS/auto-format.sh" '{}'
   [ "$status" -eq 0 ]
 }
 
-@test "auto-format: minimal profile → skipped, exit 0" {
+@test "auto-format: minimal profile -> skipped, exit 0" {
   CLAUDE_HOOK_PROFILE=minimal run hookrun "$HOOKS/auto-format.sh" '{"tool_input":{"file_path":"x.ts"}}'
   [ "$status" -eq 0 ]
 }
@@ -533,7 +533,7 @@ EOF
   grep -q '"hook":"lint".*"reason":"no-tool"' "$REPO/.claude/telemetry/events.jsonl"
 }
 
-@test "auto-lint: a .sh edit runs ShellCheck — coverage gap closed (no longer a no-tool skip)" {
+@test "auto-lint: a .sh edit runs ShellCheck - coverage gap closed (no longer a no-tool skip)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   command -v shellcheck >/dev/null 2>&1 || skip "shellcheck not available"
   printf 'x=1\necho "$x"\n' > "$REPO/probe.sh"
@@ -583,7 +583,7 @@ dispatchrun() {  # <json>
   grep -q '"hook":"lint"'   "$REPO/.claude/telemetry/events.jsonl"
 }
 
-@test "post-edit-dispatch: ≤2 git spawns per edit (AC3 regression — was 1 per hook)" {
+@test "post-edit-dispatch: <=2 git spawns per edit (AC3 regression - was 1 per hook)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   REAL_GIT=$(command -v git)
   mkdir -p "$BATS_TEST_TMPDIR/fakebin"
@@ -607,7 +607,7 @@ EOF
   grep -q '"hook":"lint"' "$REPO/.claude/telemetry/events.jsonl"
 }
 
-@test "post-edit-dispatch: garbage stdin → fail-open exit 0" {
+@test "post-edit-dispatch: garbage stdin -> fail-open exit 0" {
   run dispatchrun 'garbage{{{'
   [ "$status" -eq 0 ]
 }
@@ -649,7 +649,7 @@ EOF
   grep -q "$REPO/console/src/app.ts" "$BATS_TEST_TMPDIR/npx-calls.log"
 }
 
-@test "auto-format: package.json but NO local prettier → npx is never invoked (no registry fetch)" {
+@test "auto-format: package.json but NO local prettier -> npx is never invoked (no registry fetch)" {
   mkdir -p "$REPO/console/src"
   echo '{"name":"fixture"}' > "$REPO/console/package.json"
   printf 'const x=1\n' > "$REPO/console/src/app.ts"
@@ -685,7 +685,7 @@ EOF
   grep -q "eslint" "$BATS_TEST_TMPDIR/npx-calls.log"
 }
 
-@test "auto-format: no package.json anywhere in range → still skips cleanly, exit 0" {
+@test "auto-format: no package.json anywhere in range -> still skips cleanly, exit 0" {
   mkdir -p "$REPO/orphan/src"
   printf 'const x=1\n' > "$REPO/orphan/src/app.ts"
   run hookrun "$HOOKS/auto-format.sh" "{\"tool_input\":{\"file_path\":\"$REPO/orphan/src/app.ts\"}}"
@@ -694,7 +694,7 @@ EOF
 
 # --- framework-drift-guard.sh (UserPromptSubmit) ---------------------
 
-@test "drift-guard: disabled → emits empty object, exit 0" {
+@test "drift-guard: disabled -> emits empty object, exit 0" {
   CLAUDE_DISABLED_HOOKS=drift-guard run hookrun "$HOOKS/framework-drift-guard.sh" '{}'
   [ "$status" -eq 0 ]
   [ "$output" = "{}" ]
@@ -712,7 +712,7 @@ EOF
   [[ "$output" == *"No task is marked"* ]]
 }
 
-@test "drift-guard: claimed In Progress task → no no-task nudge" {
+@test "drift-guard: claimed In Progress task -> no no-task nudge" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   printf '## Feature Lane\n\n### In Progress\n\n#### [TASK-002] active work\n\n### Todo (Priority Order)\n' > "$REPO/.claude/TASKS.md"
   printf '{"prompt_count":5,"last_reminder":5,"last_suggestions_reminder":5,"last_compact_reminder":5,"session_id":"s1"}' > "$REPO/.claude/.drift-state"
@@ -736,7 +736,7 @@ EOF
 
 # --- enforce-state-update.sh (Stop) ----------------------------------
 
-@test "enforce-state: disabled → exit 0 (no block)" {
+@test "enforce-state: disabled -> exit 0 (no block)" {
   CLAUDE_DISABLED_HOOKS=enforce-state run hookrun "$HOOKS/enforce-state-update.sh" '{}'
   [ "$status" -eq 0 ]
 }
@@ -758,7 +758,7 @@ EOF
   [ "$status" -eq 2 ]
 }
 
-@test "enforce-state: stop_hook_active → yields instead of re-blocking" {
+@test "enforce-state: stop_hook_active -> yields instead of re-blocking" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   # Same repo state as the control above WOULD block — but when Claude Code
   # re-fires the Stop hook after a block (stop_hook_active:true), the hook
@@ -825,7 +825,7 @@ EOF
   [ "$status" -eq 0 ]
 }
 
-@test "enforce-state: no marker for THIS session_id → fail-open to the repo-wide window" {
+@test "enforce-state: no marker for THIS session_id -> fail-open to the repo-wide window" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   ( cd "$REPO" && mkdir -p .claude && touch .claude/TASKS.md .claude/STATUS.md .claude/claude-progress.txt \
     && git add -A && git commit -qm seed )
@@ -865,7 +865,7 @@ EOF
   [ "$status" -eq 2 ]
 }
 
-@test "enforce-state: no session marker at all → falls back to the repo-wide window (unchanged legacy behaviour)" {
+@test "enforce-state: no session marker at all -> falls back to the repo-wide window (unchanged legacy behaviour)" {
   ( cd "$REPO" && mkdir -p .claude && touch .claude/TASKS.md .claude/STATUS.md .claude/claude-progress.txt \
     && git add -A && git commit -qm seed )
   [ ! -f "$REPO/.claude/.session-start-commit" ]
@@ -912,7 +912,7 @@ EOF
   echo "$line" | jq -e '.session_id == "sess-s" and .outcome_class == "blocked" and (.missing | length > 0)'
 }
 
-@test "telemetry v2: emitted lines parse strictly — no raw CR in JSON strings (CRLF regression)" {
+@test "telemetry v2: emitted lines parse strictly - no raw CR in JSON strings (CRLF regression)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   # git-bash jq emits CRLF on -r; unstripped, the \r landed INSIDE the
   # session_id/tool_use_id JSON strings and made the line unparseable
@@ -926,7 +926,7 @@ EOF
 # statusline.sh persists the true .context_window.used_percentage to
 # .claude/telemetry/.context-pct; checkpoint-watermark prefers that over its
 # token estimate, so a nudge fires at the real % regardless of window size.
-@test "checkpoint-watermark: fresh real % over watermark → nudge names the %" {
+@test "checkpoint-watermark: fresh real % over watermark -> nudge names the %" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   printf 'PCT=88\nWIN=-\nTS=%s\n' "$(date +%s)" > "$REPO/.claude/telemetry/.context-pct"
   run hookrun "$HOOKS/checkpoint-watermark.sh" '{"hook_event_name":"UserPromptSubmit","session_id":"ckpt-134-a","transcript_path":""}'
@@ -934,7 +934,7 @@ EOF
   echo "$output" | jq -e '.hookSpecificOutput.additionalContext | test("88%")'
 }
 
-@test "checkpoint-watermark: fresh real % under watermark → quiet {}" {
+@test "checkpoint-watermark: fresh real % under watermark -> quiet {}" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   printf 'PCT=50\nWIN=-\nTS=%s\n' "$(date +%s)" > "$REPO/.claude/telemetry/.context-pct"
   run hookrun "$HOOKS/checkpoint-watermark.sh" '{"hook_event_name":"UserPromptSubmit","session_id":"ckpt-134-b","transcript_path":""}'
@@ -942,7 +942,7 @@ EOF
   [ "$output" = "{}" ]
 }
 
-@test "checkpoint-watermark: stale .context-pct is ignored (no transcript → quiet)" {
+@test "checkpoint-watermark: stale .context-pct is ignored (no transcript -> quiet)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   printf 'PCT=95\nWIN=-\nTS=%s\n' "$(( $(date +%s) - 1200 ))" > "$REPO/.claude/telemetry/.context-pct"
   run hookrun "$HOOKS/checkpoint-watermark.sh" '{"hook_event_name":"UserPromptSubmit","session_id":"ckpt-134-c","transcript_path":""}'

@@ -40,7 +40,7 @@ STARTUP='{"session_id":"s1","source":"startup"}'
   [ -z "$output" ]
 }
 
-@test "core-context: silent in a v1-marked repo (presence, no v2 line) — the §0 regression test" {
+@test "core-context: silent in a v1-marked repo (presence, no v2 line) - the section 0 regression test" {
   mark_ccmaf
   run corehook hooks/core-context.sh "$STARTUP"
   [ "$status" -eq 0 ]
@@ -331,7 +331,7 @@ old_version_file() { touch -t 202601010000 "$REPO/.claude/.framework-version"; }
   [[ "$output" == *"core plugin shows no recent activity"* ]]
 }
 
-@test "kernel: fresh v2 migration (version file <1 day old) gets the grace period — no warning" {
+@test "kernel: fresh v2 migration (version file <1 day old) gets the grace period - no warning" {
   mark_ccmaf_v2
   run kernelhook "$STARTUP"
   [ "$status" -eq 0 ]

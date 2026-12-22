@@ -22,6 +22,8 @@ version_pin = ""
 # A1 — kill policy (minutes) for the backgrounded `codex exec` consult, so a hang is not
 # mistaken for long thinking.
 timeout_min = 20
+# Oldest codex that can run every model below; the preflight fails with an update hint.
+min_version = "0.166.0"
 
 # ── Advisors ────────────────────────────────────────────────────────────────────────────
 # provider: "claude-agent" (in-process harness subagent) | "codex" (external ChatGPT-sub CLI)
@@ -36,17 +38,17 @@ effort   = "high"
 
 [advisors.sol]
 provider = "codex"
-model    = "gpt-5.6-sol"
+model    = "gpt-6.2-sol"
 effort   = "xhigh"
 
 [advisors.terra]
 provider = "codex"
-model    = "gpt-5.6-terra"
+model    = "gpt-6.1-terra"
 effort   = "medium"
 
 [advisors.luna]
 provider = "codex"
-model    = "gpt-5.6-luna"
+model    = "gpt-6-luna"
 effort   = "low"
 
 # ── Modes (TASK-132): "watcher mode" — open models AUGMENT review + verify ────────────────

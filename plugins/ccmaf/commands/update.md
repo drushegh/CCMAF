@@ -4,8 +4,8 @@ description: Check plugin updates + apply CCMAF v2 scaffold deltas to this proje
 # /ccmaf:update — plugin nudge + scaffold sync
 
 **Context check:** `.claude/.framework-version` must contain
-`FRAMEWORK_LINE=v2`; otherwise say so in one line and stop (v1 projects use
-the bundled update system until they migrate).
+`FRAMEWORK_LINE=v2`; otherwise say so in one line and stop (a v1 project
+needs `/ccmaf:migrate`).
 
 Code updates ride the marketplace, never this command: this command only
 (a) surfaces available plugin refreshes and (b) applies SCAFFOLD deltas —

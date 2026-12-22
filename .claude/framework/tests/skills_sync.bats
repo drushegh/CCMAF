@@ -90,7 +90,7 @@ load update_helpers
   grep -q "uncommitted local edit" "$SCONSUMER/.claude/skills/python/SKILL.md"
 }
 
-@test "skills-sync: selected skill missing upstream → warn + skip, exit 0 (empty-repo case)" {
+@test "skills-sync: selected skill missing upstream -> warn + skip, exit 0 (empty-repo case)" {
   build_skills_upstream
   build_skills_consumer "nextjs"
   run skills_sync
@@ -99,7 +99,7 @@ load update_helpers
   [ ! -e "$SCONSUMER/.claude/skills/nextjs" ]
 }
 
-@test "skills-sync: no .skills-version → setup template + exit 2" {
+@test "skills-sync: no .skills-version -> setup template + exit 2" {
   build_skills_upstream
   build_skills_consumer "python"
   rm "$SVERSION"
@@ -108,7 +108,7 @@ load update_helpers
   [[ "$output" == *"SKILLS_UPSTREAM_URL"* ]]
 }
 
-@test "skills-sync: unreachable upstream → exit 3, nothing changed" {
+@test "skills-sync: unreachable upstream -> exit 3, nothing changed" {
   build_skills_upstream
   build_skills_consumer "python"
   sed -i "s|^SKILLS_UPSTREAM_URL=.*|SKILLS_UPSTREAM_URL=$BATS_TEST_TMPDIR/nope|" "$SVERSION"
@@ -216,7 +216,7 @@ load update_helpers
   grep -q "^SKILLS_PINNED_SHA=$SKILLS_UPSTREAM_SHA" "$SVERSION"           # real sha, not "bundled"
 }
 
-@test "skills-sync: no URL, no bundle → DEFAULT mode syncs the (overridable) public catalogue (Phase-B)" {
+@test "skills-sync: no URL, no bundle -> DEFAULT mode syncs the (overridable) public catalogue (Phase-B)" {
   build_skills_upstream
   build_skills_consumer "python"
   printf 'SKILLS_SELECTED="python"\n' > "$SVERSION"   # no URL, and $SCONSUMER has no skills/

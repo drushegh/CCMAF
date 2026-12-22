@@ -86,7 +86,7 @@ migrate() { ( cd "$CONSUMER" && bash .claude/framework/update/migrate-v2.sh "$@"
 
 # --- migrate-v2.sh: refusals (fail-safe floor) ------------------------
 
-@test "migrate-v2: refuses when the plugin floor cannot be verified — guard survives" {
+@test "migrate-v2: refuses when the plugin floor cannot be verified - guard survives" {
   build_migration_consumer
   shim_claude_broken
   run migrate --yes
@@ -136,7 +136,7 @@ migrate() { ( cd "$CONSUMER" && bash .claude/framework/update/migrate-v2.sh "$@"
 
 # --- migrate-v2.sh: the crossover -------------------------------------
 
-@test "migrate-v2: happy path — deletes, tombstones, rewrites settings, moves statusline, writes the v2 line, commits" {
+@test "migrate-v2: happy path - deletes, tombstones, rewrites settings, moves statusline, writes the v2 line, commits" {
   build_migration_consumer
   shim_claude_good
   run migrate --yes
@@ -197,7 +197,7 @@ assert s['statusLine']['command'] == 'bash .claude/statusline.sh', s['statusLine
   [ -f "$CONSUMER/.claude/hooks/sample-hook.sh" ]   # nothing touched
 }
 
-@test "migrate-v2: FINALIZE — a v2 tree with a stray update/ + tombstone is finished, not re-migrated" {
+@test "migrate-v2: FINALIZE - a v2 tree with a stray update/ + tombstone is finished, not re-migrated" {
   build_migration_consumer
   shim_claude_good
   run migrate --yes
@@ -292,7 +292,7 @@ EOF
   [ ! -f "$CONSUMER/.claude/hooks/sample-hook.sh" ]
 }
 
-@test "apply-update: structural backstop — guard entry vanishing upstream refuses even WITHOUT the drop marker" {
+@test "apply-update: structural backstop - guard entry vanishing upstream refuses even WITHOUT the drop marker" {
   # Panel finding (sol B3): a mis-authored drop release could forget the
   # header marker; the guard's manifest entry disappearing is itself proof.
   build_upstream

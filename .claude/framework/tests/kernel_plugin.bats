@@ -57,7 +57,7 @@ setup() {
   [ ! -d "$BARE/.claude/telemetry" ]
 }
 
-@test "kernel guard: degraded mode is loud — broken interpreter yields exit 1 + NOT screened" {
+@test "kernel guard: degraded mode is loud - broken interpreter yields exit 1 + NOT screened" {
   FAKEBIN="$BATS_TEST_TMPDIR/fakebin"
   mkdir -p "$FAKEBIN"
   printf '#!/bin/sh\nexit 9\n' > "$FAKEBIN/python3"

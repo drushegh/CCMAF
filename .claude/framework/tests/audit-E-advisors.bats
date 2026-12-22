@@ -53,6 +53,11 @@ fake_windows() {  # make `uname -s` report native Windows (Git Bash)
   chmod +x "$BATS_TEST_TMPDIR/bin/uname"
 }
 
+fake_linux() {  # so the "not on Windows" half also runs on a Windows machine
+  printf '#!/usr/bin/env bash\necho Linux\n' > "$BATS_TEST_TMPDIR/bin/uname"
+  chmod +x "$BATS_TEST_TMPDIR/bin/uname"
+}
+
 @test "P1+P7 watcher (v1 + plugin): the PASS path writes RESULT.md, citing the evidence commit" {
   echo 'x' > "$REPO/app.txt"
   git -C "$REPO" add app.txt
@@ -76,7 +81,7 @@ fake_windows() {  # make `uname -s` report native Windows (Git Bash)
 @test "P4 codex-run (v1 + plugin): passes windows.sandbox=unelevated on native Windows only" {
   mkdir -p "$REPO/_advisors/t1"; echo brief > "$REPO/_advisors/t1/conversation.md"
   for r in .claude/framework/advisors/codex-run.sh plugins/advisors/scripts/codex-run.sh; do
-    rm -f "$BATS_TEST_TMPDIR/bin/uname"
+    fake_linux
     run bash -c "cd '$REPO' && bash '$FW_REPO_ROOT/$r' sol t1 NONCE-a"
     [ "$status" -eq 0 ]
     ! grep -q 'windows.sandbox' "$BATS_TEST_TMPDIR/codex-args" || false

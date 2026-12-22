@@ -46,7 +46,7 @@ EOF
   [[ "$output" == *"INCOMPLETE"* ]] || [[ "${lines[*]}" == *"INCOMPLETE"* ]]
 }
 
-@test "boot-view: stateless — writes no files (stdout only)" {
+@test "boot-view: stateless - writes no files (stdout only)" {
   seed_board
   before=$(find "$REPO/.claude" -type f | sort)
   run bootview

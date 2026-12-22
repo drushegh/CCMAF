@@ -49,7 +49,7 @@ JSON
 # Total registered hook commands across all events (the merge only ever adds).
 _cmd_total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | length' "$1"; }
 
-@test "merge: consumer missing console-heartbeat → exactly 2 added, one per event" {
+@test "merge: consumer missing console-heartbeat -> exactly 2 added, one per event" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   # consumer = canonical with every console-heartbeat registration stripped + a
   # consumer-owned hook and an extra permission.
@@ -80,7 +80,7 @@ _cmd_total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | lengt
   [ "$(jq '[.hooks.UserPromptSubmit[].hooks[].command | select(test("my-hook"))] | length' "$CONSUMER")" -eq 1 ]
 }
 
-@test "merge: idempotent — second run reports no change, file byte-identical" {
+@test "merge: idempotent - second run reports no change, file byte-identical" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   jq '(.hooks[][].hooks) |= map(select(.command | test("console-heartbeat") | not))' "$CANON" > "$CONSUMER"
   bash "$MERGE" "$CONSUMER" "$CANON"
@@ -91,7 +91,7 @@ _cmd_total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | lengt
   diff -q "$CONSUMER" "$REPO/snap.json"
 }
 
-@test "merge: already-complete consumer → no change (file untouched)" {
+@test "merge: already-complete consumer -> no change (file untouched)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   cp "$CANON" "$CONSUMER"
   cp "$CONSUMER" "$REPO/snap.json"
@@ -100,7 +100,7 @@ _cmd_total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | lengt
   diff -q "$CONSUMER" "$REPO/snap.json"
 }
 
-@test "merge: missing matchered hook → added INTO the matching group, not a new one" {
+@test "merge: missing matchered hook -> added INTO the matching group, not a new one" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   # strip the PreToolUse Bash block-dangerous hook (group kept, hook removed)
   jq '(.hooks.PreToolUse[0].hooks) |= map(select(.command | test("block-dangerous") | not))' "$CANON" > "$CONSUMER"
@@ -112,7 +112,7 @@ _cmd_total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | lengt
   [ "$(jq '[.hooks.PreToolUse[0].hooks[].command | select(test("block-dangerous"))] | length' "$CONSUMER")" -eq 1 ]
 }
 
-@test "merge: consumer missing a whole event → event created with the hook" {
+@test "merge: consumer missing a whole event -> event created with the hook" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   jq 'del(.hooks.PreToolUse)' "$CANON" > "$CONSUMER"
   run bash "$MERGE" "$CONSUMER" "$CANON"
@@ -120,7 +120,7 @@ _cmd_total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | lengt
   [ "$(jq '.hooks.PreToolUse[0].matcher' "$CONSUMER")" = '"Bash"' ]
 }
 
-@test "merge: invalid-JSON consumer → fail-soft, exit 0, file unchanged" {
+@test "merge: invalid-JSON consumer -> fail-soft, exit 0, file unchanged" {
   printf 'not json {{{' > "$CONSUMER"
   cp "$CONSUMER" "$REPO/snap.json"
   run bash "$MERGE" "$CONSUMER" "$CANON"
@@ -128,12 +128,12 @@ _cmd_total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | lengt
   diff -q "$CONSUMER" "$REPO/snap.json"
 }
 
-@test "merge: missing args → exit 0, no action" {
+@test "merge: missing args -> exit 0, no action" {
   run bash "$MERGE"
   [ "$status" -eq 0 ]
 }
 
-@test "merge: retired framework command still registered → STALE warning (pinned canonical, Phase-B)" {
+@test "merge: retired framework command still registered -> STALE warning (pinned canonical, Phase-B)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   # PINNED (previous) canonical shipped a hook the CURRENT canonical no longer
   # does (retired outright, or its command string changed).
@@ -160,7 +160,7 @@ _cmd_total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | lengt
   [[ "$output" != *"STALE"* ]]
 }
 
-@test "merge: no pinned-canonical arg → additive-only, no STALE check (back-compat)" {
+@test "merge: no pinned-canonical arg -> additive-only, no STALE check (back-compat)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   # Consumer carries a registration absent from current canonical, but with NO
   # 3rd arg the script can't know it was framework's — must stay silent on it.
@@ -170,7 +170,7 @@ _cmd_total() { jq '[.hooks // {} | .[][]? | (.hooks // [])[] | .command] | lengt
   [[ "$output" != *"STALE"* ]]
 }
 
-@test "merge: matcher-aware dedup — an upstream matcher change for an existing hook propagates (audit minor c)" {
+@test "merge: matcher-aware dedup - an upstream matcher change for an existing hook propagates (audit minor c)" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   # Consumer already has block-dangerous.sh registered, but under NO
   # matcher — as if upstream used to ship it unmatched and $CANON has
