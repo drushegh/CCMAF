@@ -43,7 +43,7 @@ Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/codex-preflight.sh"`.
   Do NOT fall back to another model silently. Offer: fix the blocker, or use `/advisors:fable` instead.
 
 ## Step 2 — Stage
-Pick a short kebab `<topic>` slug from `$ARGUMENTS`. Write the question + ALL needed context
+Pick a short kebab `<topic>` slug from the request. Write the question + ALL needed context
 into `_advisors/<topic>/conversation.md` (the advisor has no memory and no file access — inline
 everything). If continuing a prior consultation, include the earlier turns.
 
@@ -75,9 +75,3 @@ Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-sol.sh" sol <topic> <NONCE>`.
 For another turn, repeat Steps 3–4 with a NEW background run + NEW nonce (continuity lives in
 `conversation.md`). The `.run-sol/` scratch (incl. the ephemeral token copy) is scrubbed by the
 driver on exit; the workbench stays (git-ignored) for the next `/sol`.
-
-## Guards recap
-1. **Fresh-run-only** (no `codex exec resume`). 2. **Model + effort are registry config**, pinned
-per-invocation, not hardcoded and not from the shared `~/.codex/config.toml`. 3. **Advisory /
-read-only** — never in the build/review loop; OS-sandboxed. 4. **Fail-closed + no silent
-downgrade.** 5. **Client-attestation ceiling** — always disclosed.

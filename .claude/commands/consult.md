@@ -50,7 +50,7 @@ Launch them all, then wait for every seat to finish.
 ## Step 5 — Verify EVERY seat BEFORE reading ANY content (fail-closed)
 For each seat, in isolation:
 - codex → `bash .claude/framework/advisors/verify-sol.sh <advisor> <topic> <nonce>`.
-- fable → `FABLE_MODEL=claude-fable-5 bash _advisors/verify-turn.sh <topic> <nonce> _advisors/<topic>/turns/<NNN>-fable.md`.
+- fable → `FABLE_MODEL=claude-fable-5-2 bash _advisors/verify-turn.sh <topic> <nonce> _advisors/<topic>/turns/<NNN>-fable.md`.
 
 Classify each:
 - **PASS** → a trusted seat.

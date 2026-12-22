@@ -10,10 +10,13 @@ where the bundled CCMAF commands are installed) runs several advisors once and r
 buildable document. Reach for it on a hard design/architecture fork you intend to ACT on — the
 cross-review kills plausible-but-wrong positions, and the synthesis hands you a spec, not a menu.
 
+The plugin root is `${CLAUDE_PLUGIN_ROOT}`: substitute that path wherever a runbook you open
+shows the variable.
+
 `$ARGUMENTS` = `[<advisors>] <task>`. `<advisors>` is an optional comma-list (default **`fable,sol`**
 — the canonical pair: one Claude-attested seat + one codex seat, so the cross-review is a true
 cross-MODEL check, not one model wearing two hats). Advisors are rows in `advisors.toml` (project `.claude/` override, else `~/.claude/`). If
-`$ARGUMENTS` lacks a task, ask for it. The roster needs **≥2 seats and at least one `fable` seat**
+the request lacks a task, ask for it. The roster needs **≥2 seats and at least one `fable` seat**
 (fable is the synthesizer in Stage 3); for a genuine cross-MODEL check, pair `fable` with ≥1 codex
 seat. A single-advisor question is `/advisors:fable` or `/advisors:sol`; a one-round
 multi-advisor compare with no cross/synthesis is `/advisors:consult`.
@@ -80,13 +83,3 @@ Relay a tight summary of the consolidated document + its path. Surface, in one l
 resolved divergences, and any seat absent or quarantined at any stage (name the backfill command).
 The raw per-stage turns stay under `_advisors/<topic>*` for audit. Paste the PROTOCOL.md attestation
 footnote verbatim.
-
-## Guards recap
-1. **Verify-before-read at EVERY stage** — never read, quote, or synthesize an unverified turn;
-   quarantine it (`*.UNVERIFIED.md`) and continue.
-2. **Fresh spawn/run per seat, every stage** — resuming drops fable to Opus and drifts codex.
-3. **Embed for codex reviewers** (empty world); link-by-path only for the fable synthesizer Agent.
-4. **≥2 verified seats to cross; a `fable` seat is required** (it synthesizes). Degrade loudly, never
-   fake a stage.
-5. **Reuse, don't restate** — Stage 1 IS `/advisors:consult`; the fable seats ARE `/advisors:fable`
-   Steps 3-4. `/crossbench` adds only the cross + converge stages, so the shared drivers never drift.

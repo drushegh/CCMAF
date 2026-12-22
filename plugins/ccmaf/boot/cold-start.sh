@@ -151,15 +151,46 @@ run_check_capture() { # <label> <timeout-secs> <interpreter> <script> [args...]
 CHAIN_DEADLINE_S=40
 over_deadline() { [ "$SECONDS" -ge "$CHAIN_DEADLINE_S" ]; }
 
+# Doctor alone and first: its findings file is what the unattended halt reads.
 run_check "doctor"         30 bash "$FW/doctor/doctor.sh"
-run_check_capture "update-nudge" 10 bash "$FW/update/update-nudge.sh"
-run_check "skills-check"   10 bash "$FW/update/skills-check.sh"
-run_check_capture "console-check" 10 bash "$FW/update/console-check.sh"
-run_check "insights"       10 bash "$FW/insights/analyse.sh"
+
+# The rest are independent and mostly wait on the network or process start-up,
+# so they run side by side. Each writes its table row to <n>.row and any nudge
+# text to <n>.out; both are read back in a fixed order.
+side_check() { # <n> <run_check|run_check_capture> <args...>
+  local n="$1"; shift
+  un_output=""
+  "$@" > "$_pdir/$n.row"
+  printf '%s' "$un_output" > "$_pdir/$n.out"
+}
+_pdir=$(mktemp -d "${TMPDIR:-/tmp}/ccmaf-cold.XXXXXX" 2>/dev/null) || _pdir=""
+if [ -n "$_pdir" ]; then
+  trap 'rm -rf "$_pdir"' EXIT
+  ( side_check 1 run_check_capture "update-nudge" 10 bash "$FW/update/update-nudge.sh" ) &
+  ( side_check 2 run_check "skills-check" 10 bash "$FW/update/skills-check.sh" ) &
+  ( side_check 3 run_check_capture "console-check" 10 bash "$FW/update/console-check.sh" ) &
+  ( side_check 4 run_check "insights" 10 bash "$FW/insights/analyse.sh" ) &
+  wait
+  for _n in 1 2 3 4; do
+    cat "$_pdir/$_n.row" 2>/dev/null
+    [ -s "$_pdir/$_n.out" ] && un_output="${un_output:+$un_output
+}$(cat "$_pdir/$_n.out")"
+  done
+else
+  run_check_capture "update-nudge" 10 bash "$FW/update/update-nudge.sh"
+  run_check "skills-check"   10 bash "$FW/update/skills-check.sh"
+  run_check_capture "console-check" 10 bash "$FW/update/console-check.sh"
+  run_check "insights"       10 bash "$FW/insights/analyse.sh"
+fi
 echo "-----------------------------------------------"
 
 if [ -n "$un_output" ]; then
-  printf '%s\n' "$un_output"
+  # Bounded: this text must not push the boot view past the size ceiling.
+  if [ "${#un_output}" -gt 600 ]; then
+    printf '%s …\n[cut — more plugin updates than fit here; run: claude plugin list]\n' "${un_output:0:600}"
+  else
+    printf '%s\n' "$un_output"
+  fi
   echo
 fi
 

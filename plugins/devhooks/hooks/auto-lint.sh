@@ -68,7 +68,8 @@ _log_event() {
   # Schema-v2 emit via hook-common.sh (contract:telemetry-schema). Lib
   # absent → no event; telemetry is best-effort, linting never is.
   command -v telemetry_emit >/dev/null 2>&1 || return 0
-  local class="ok"; [ "$outcome" = "skipped" ] && class="skipped"
+  local class="ok"
+  case "$outcome" in skipped) class="skipped" ;; failed) class="flagged" ;; esac
   # Optional skip-reason token (OPT r2 Phase 1'): passed through telemetry_emit's
   # extra-json param. Lets a later hook-admission-budget check route on WHY a
   # skip happened (tool-ineligible = routing defect; no-tool = coverage-gap or
@@ -126,6 +127,48 @@ _emit_lint_context() {
   printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}}\n' "$_esc"
 }
 
+# _lint_eslint <pkg-dir> <eslint command...> — lint $_file_abs and report. ESLint
+# exits 0 clean, 1 with findings, 2+ when it could not run. No --format: `compact`
+# left ESLint core in v9, and the default output is fine. --no-warn-ignored is
+# flat-config only, so retry without it when it is rejected.
+_lint_eslint() {
+  local dir="$1" out rc errf err; shift
+  errf=$(mktemp 2>/dev/null) || return 0
+  out=$(cd "$dir" && "$@" "$_file_abs" --no-warn-ignored 2>"$errf" </dev/null); rc=$?
+  if [ "$rc" -ge 2 ] && grep -Eq 'warn-ignored|warnIgnored' "$errf"; then
+    out=$(cd "$dir" && "$@" "$_file_abs" 2>"$errf" </dev/null); rc=$?
+  fi
+  # stderr only matters when ESLint could not run: Node prints warnings there too.
+  err=$(cat "$errf"); rm -f "$errf"
+  if [ "$rc" -ge 2 ]; then
+    err="$err
+$out"
+    case "$err" in
+      # The project has not configured ESLint: nothing to fix in this edit.
+      *"find an eslint.config"*|*"find a configuration file"*) _log_event "skipped" "no-config"; return 0 ;;
+    esac
+    out=$(printf '%s\n' "$err" | grep -v '^Oops!' | grep -m1 'Error') \
+      || out=$(printf '%s\n' "$err" | grep -m1 '[^[:space:]]')
+    _emit_lint_context eslint "ESLint could not run (exit $rc), so this file was NOT linted: $out"
+    _log_event "failed"; return 0
+  fi
+  _emit_lint_context eslint "$(printf '%s\n' "$out" | head -20)"
+  _log_event "ran"
+}
+
+# _manifest_dir <file> <manifest-name> — nearest folder at or above <file>, no
+# higher than the repo root, that holds the manifest. Prints nothing if none.
+_manifest_dir() {
+  local d prev="" ceil="${CLAUDE_POSTEDIT_ROOT:-}"
+  d=$(cd "$(dirname "$1")" 2>/dev/null && pwd) || return 0
+  [ -n "$ceil" ] && ceil=$(cd "$ceil" 2>/dev/null && pwd)
+  while [ "$d" != "$prev" ]; do
+    [ -f "$d/$2" ] && { printf '%s\n' "$d"; return 0; }
+    [ "$d" = "$ceil" ] && return 0
+    prev="$d"; d=$(dirname "$d")
+  done
+}
+
 # Skip if no file path or if it's a non-code file
 if [ -z "$file" ]; then _log_event "skipped" "tool-ineligible"; exit 0; fi
 case "$file" in
@@ -152,9 +195,7 @@ case "$file" in
       _pkg_dir="."
     fi
     if [ -n "$_pkg_dir" ] && [ -f "$_pkg_dir/node_modules/.bin/eslint" ]; then
-      _out=$( cd "$_pkg_dir" && npx --no eslint "$_file_abs" --no-warn-ignored --format compact 2>/dev/null | head -20 )
-      _emit_lint_context eslint "$_out"
-      _log_event "ran"; exit 0
+      _lint_eslint "$_pkg_dir" npx --no eslint; exit 0
     fi
     # Hoisted workspace install (eslint in an ancestor's node_modules, up to the
     # repo root) → run that exact on-disk bin, still from the package dir so the
@@ -162,32 +203,33 @@ case "$file" in
     if [ -n "$_pkg_dir" ]; then
       _ebin=$(_hoisted_node_bin "$_pkg_dir" eslint)
       if [ -n "$_ebin" ]; then
-        _out=$( cd "$_pkg_dir" && "$_ebin" "$_file_abs" --no-warn-ignored --format compact 2>/dev/null | head -20 )
-        _emit_lint_context eslint "$_out"
-        _log_event "ran"; exit 0
+        _lint_eslint "$_pkg_dir" "$_ebin"; exit 0
       fi
     fi
     ;;
   # Python — Ruff (replaces flake8 + isort + pyflakes)
   *.py)
     if command -v ruff &>/dev/null; then
-      _out=$(ruff check "$file" --output-format concise 2>/dev/null | head -20)
+      _out=$(ruff check --quiet "$file" --output-format concise 2>/dev/null | head -20)
       _emit_lint_context ruff "$_out"
       _log_event "ran"; exit 0
     fi
     ;;
-  # Go — go vet (stdlib). Runs on the file's package tree.
+  # Go — go vet (stdlib), on the edited file's own package.
   *.go)
+    if [ -z "$(_manifest_dir "$file" go.mod)" ]; then _log_event "skipped" "no-config"; exit 0; fi
     if command -v go &>/dev/null; then
-      _out=$(go vet ./... 2>&1 | head -20)
+      _out=$(cd "$(dirname "$file")" && go vet . 2>&1 | head -20)
       _emit_lint_context "go vet" "$_out"
       _log_event "ran"; exit 0
     fi
     ;;
-  # Rust — cargo clippy (walks up to Cargo.toml automatically)
+  # Rust — cargo clippy (can compile the whole crate; opt-in via env var)
   *.rs)
-    if command -v cargo &>/dev/null; then
-      _out=$(cargo clippy --quiet --message-format short 2>&1 | head -20)
+    _crate=""
+    [ "${CLAUDE_RUST_LINT:-0}" = "1" ] && _crate=$(_manifest_dir "$file" Cargo.toml)
+    if [ -n "$_crate" ] && command -v cargo &>/dev/null; then
+      _out=$(cd "$_crate" && cargo clippy --quiet --message-format short 2>&1 | head -20)
       _emit_lint_context clippy "$_out"
       _log_event "ran"; exit 0
     fi

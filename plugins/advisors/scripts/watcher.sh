@@ -69,31 +69,50 @@ degrade() {  # <reason>
   printf 'WATCHER %s %s DEGRADED %s\n' "$role" "$advisor" "$1"
 }
 
+# The brief carries the task's code to ChatGPT: require the recorded training opt-out.
+if [[ ! -f "$(cd "$repo" && advisors_optout_marker)" ]]; then
+  degrade "ChatGPT training opt-out not confirmed for this repo, so no code was sent. Turn training off at chatgpt.com, then: touch .claude/.codex-training-optout-confirmed"
+  exit 4
+fi
+
 # The task's code diff = the evidence. Exclude .claude/ framework bookkeeping (same filter the
 # /review runbook uses to brief the Claude reviewer). The grep is ANCHORED on a non-digit (or
 # end of message) after the id, so TASK-17 does not also pull in TASK-170..179's commits; the id
 # is ERE-escaped first so it is matched literally.
 task_re="$(printf '%s' "$task_id" | sed 's/[][\.*^$+?(){}|/]/\\&/g')([^0-9]|\$)"
-diff="$(cd "$repo" && git log -p --no-color -E --grep="$task_re" -- . ':(exclude).claude' 2>/dev/null || true)"
-files="$(cd "$repo" && git log --name-only --oneline -E --grep="$task_re" -- . ':(exclude).claude' 2>/dev/null || true)"
+# This evidence leaves the machine, so files that usually hold credentials (and lock files, which
+# are only bulk) are never included.
+scope=(. ':(exclude).claude')
+for g in '.env' '.env.*' '*.env' '*.pem' '*.key' '*.pfx' '*.p12' '*.jks' '*.keystore' 'id_rsa*' 'id_ed25519*' \
+         'id_ecdsa*' '.npmrc' '.netrc' '.pypirc' '*secret*' '*credential*' '*.tfstate*' '*.tfvars' \
+         '.envrc' '*secret*/**' '*credential*/**' \
+         'package-lock.json' 'pnpm-lock.yaml' 'yarn.lock' '*.lock'; do
+  scope+=(":(exclude,glob,icase)**/$g")
+done
+diff="$(cd "$repo" && git log -p --no-color -E --grep="$task_re" -- "${scope[@]}" 2>/dev/null || true)"
+files="$(cd "$repo" && git log --name-only --oneline -E --grep="$task_re" -- "${scope[@]}" 2>/dev/null || true)"
 # The evidence is COMMIT-PINNED (git log -p), not the working tree — a later commit or an
 # uncommitted fix may already have changed a file. Record which commits (and HEAD) it covers so
 # every claim cites them and is refuted against the working tree before anyone acts on it.
-commits="$(cd "$repo" && git log --format=%h -E --grep="$task_re" -- . ':(exclude).claude' 2>/dev/null | tr '\n' ' ' || true)"
+commits="$(cd "$repo" && git log --format=%h -E --grep="$task_re" -- "${scope[@]}" 2>/dev/null | tr '\n' ' ' || true)"
 commits="${commits% }"
 head_sha="$(cd "$repo" && git rev-parse --short HEAD 2>/dev/null || printf 'unknown')"
 if [[ -z "${diff// }" ]]; then
   degrade "no evidence — no commits/diff found for $task_id (excluding .claude/). Cannot review without evidence."
   exit 4
 fi
+# Files left out are not part of the evidence: count them for the brief, name them in the result.
+_changed() { (cd "$repo" && git log --name-only --format= -E --grep="$task_re" -- "$@" 2>/dev/null | sed '/^$/d' | sort -u) || true; }
+withheld="$(comm -23 <(_changed . ':(exclude).claude') <(_changed "${scope[@]}"))"
+withheld_n="$(printf '%s' "$withheld" | grep -c . || true)"
 
 # Role-specific instruction. codex-run.sh wraps this with the generic read-only guard + the
 # nonce (first-line requirement) — here we only frame the review/verify task + the evidence.
 if [[ "$role" == "reviewer" ]]; then
   instruction="$(cat <<'TXT'
 You are an independent CODE REVIEWER giving a second opinion that CROSS-CHECKS a primary
-reviewer. Below is the COMPLETE evidence available to you for this task: the diff of the code
-changes (the project's own framework-bookkeeping paths under .claude/ are excluded by design).
+reviewer. Below is all the evidence available to you for this task: the diff of the code changes.
+Framework bookkeeping under .claude/, lock files and files with credential-like names are left out.
 You have NO repository access — review ONLY what is shown here. Evidence-verifier rule: if the
 evidence is insufficient to judge something, say so explicitly ("INSUFFICIENT EVIDENCE: ...") —
 do NOT guess, and do NOT assume unseen code is correct or incorrect.
@@ -123,6 +142,7 @@ fi
   printf '%s\n\n' "$instruction"
   printf '## Task\n%s\n\n' "$task_id"
   printf '## Evidence commits\n%s (HEAD at review time: %s)\n\n' "$commits" "$head_sha"
+  [[ "$withheld_n" -eq 0 ]] || printf '## Withheld\n%s changed file(s) are NOT shown (lock files or credential-like names). Do not judge them.\n\n' "$withheld_n"
   if [[ -n "$claims_file" && -f "$claims_file" ]]; then
     printf '## Claims to verify\n\n'
     cat "$claims_file"
@@ -133,6 +153,20 @@ fi
   printf '## Changed files\n```\n%s\n```\n\n' "$files"
   printf '## Evidence — full diff\n```diff\n%s\n```\n' "$diff"
 } > "$conversation"
+
+# Screen the finished brief, claims included. grep reads the file: in a pipe, `grep -q` stops at
+# the first match and pipefail then turns the hit into a miss.
+refuse() { rm -f "$conversation"; degrade "$1"; exit 4; }
+cred_re='-----BEGIN [A-Z ]*PRIVATE KEY-----|(AKIA|ASIA)[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40}|sk-(ant|proj)-[A-Za-z0-9_-]{20}|xox[abprs]-[A-Za-z0-9-]{10}|AIza[0-9A-Za-z_-]{35}'
+q="[\"']"
+assign_re="aws_secret_access_key$q?[[:space:]]*[:=][[:space:]]*$q?[A-Za-z0-9/+]{40}|(secret|passw(or)?d|api_?key|token)[a-z0-9_]*$q?[[:space:]]*[:=][[:space:]]*$q[^\"'[:space:]]{16,}$q"
+if grep -Eq -e "$cred_re" "$conversation" || grep -Eiq -e "$assign_re" "$conversation"; then
+  refuse "the brief appears to contain a credential, so nothing was sent. Remove and rotate it, or review with Claude only."
+fi
+brief_bytes="$(wc -c < "$conversation" | tr -d ' ')"
+if [[ "$brief_bytes" -gt "${WATCHER_MAX_BYTES:-200000}" ]]; then
+  refuse "the brief is $brief_bytes bytes, over the ${WATCHER_MAX_BYTES:-200000} limit. A cut-down diff would give a misleading review, so nothing was sent."
+fi
 
 # ── 3) Run the caged codex consult ────────────────────────────────────────────────────────
 nonce="WATCH-$(printf '%s' "$role" | tr '[:lower:]' '[:upper:]')-$(printf '%s' "$slug" | tr '[:lower:]' '[:upper:]')-$(date +%s)-${RANDOM}"
@@ -162,6 +196,7 @@ last="$topic_dir/.run-$advisor/last.txt"
   printf -- '- advisor: `%s`  ·  model: `%s`  ·  mode: `%s`  ·  attestation: **client**-attested\n' "$advisor" "$model" "$mode"
   # shellcheck disable=SC2016  # literal markdown backticks, not an expansion
   printf -- '- evidence: commits `%s` (HEAD `%s`) — file-content claims describe THOSE commits; refute each against the current working tree before acting on it.\n' "$commits" "$head_sha"
+  [[ "$withheld_n" -eq 0 ]] || printf -- '- NOT reviewed (withheld from the brief): %s\n' "$(printf '%s' "$withheld" | tr '\n' ' ')"
   printf -- '- augment: this CROSS-CHECKS the Claude %s; a codex-only finding is a claim to VERIFY, not an auto task-mover.\n\n' "$role"
   printf -- '---\n\n'
   # Drop the first line if it is exactly the nonce echo (codex-run guard asks for it first).

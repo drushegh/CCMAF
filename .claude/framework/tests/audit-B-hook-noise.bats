@@ -1,8 +1,7 @@
 #!/usr/bin/env bats
 # audit-B-hook-noise.bats — fleet audit 2026-10-12, WP2 hook noise (unit B):
-#   C3 task-budget-counter: wave-level nags while parallel, telemetry on nags
 #   C4 enforce-state-update: untracked state files, no-work / post-compact skip
-#   C5 framework-drift-guard: Indicator 1 throttle, dead 01_Project/ default
+#   (C5 framework-drift-guard: hook removed from the plugin 2026-12)
 
 load helpers
 
@@ -22,65 +21,6 @@ corehook() { # corehook <script-rel-path> <json>
 
 arm() { printf 'class=%s\n' "$2" > "$REPO/.claude/telemetry/.task-dispatch.$1"; }
 count() { printf '%s' "$2" > "$REPO/.claude/telemetry/.task-count.$1"; }
-
-# ---------- C3 task-budget-counter ----------
-
-@test "C3: two armed tasks — per-call nags suppressed below 2x budget" {
-  arm TASK-1 S; arm TASK-2 S
-  count TASK-1 29; count TASK-2 14   # single-task mode would nag at 30 and 15
-  run corehook hooks/task-budget-counter.sh '{"session_id":"w1"}'
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-  [ "$(cat "$REPO/.claude/telemetry/.task-count.TASK-1")" = "30" ]
-  [ "$(cat "$REPO/.claude/telemetry/.task-count.TASK-2")" = "15" ]
-}
-
-@test "C3: one wave-level nag at 2x and one at 4x, each once, with telemetry" {
-  command -v jq >/dev/null 2>&1 || skip "jq not available"
-  arm TASK-1 S; arm TASK-2 S
-  count TASK-1 59; count TASK-2 5
-  run corehook hooks/task-budget-counter.sh '{"session_id":"w1"}'
-  [ "$status" -eq 2 ]
-  [[ "$output" == *"[wave] 2 tasks in flight; 60 tool calls"* ]]
-  [[ "$output" == *"2x"* ]]
-  [[ "$output" != *"[TASK-"* ]]
-  run corehook hooks/task-budget-counter.sh '{"session_id":"w1"}'
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-  count TASK-1 119
-  run corehook hooks/task-budget-counter.sh '{"session_id":"w1"}'
-  [ "$status" -eq 2 ]
-  [[ "$output" == *"4x"* ]]
-  run corehook hooks/task-budget-counter.sh '{"session_id":"w1"}'
-  [ "$status" -eq 0 ]
-  n=$(jq -s '[.[] | select(.hook=="task-budget" and .detail.wave==true)] | length' "$REPO/.claude/telemetry/events.jsonl")
-  [ "$n" -eq 2 ]
-  jq -s -e '[.[] | select(.hook=="task-budget")][1] | .detail.level==4 and .detail.armed==2 and .session_id=="w1"' "$REPO/.claude/telemetry/events.jsonl"
-}
-
-@test "C3: wave state clears when the wave drops to one task; single-task nags resume" {
-  arm TASK-1 S; arm TASK-2 S
-  count TASK-1 59
-  run corehook hooks/task-budget-counter.sh '{"session_id":"w1"}'
-  [ "$status" -eq 2 ]
-  [ -f "$REPO/.claude/telemetry/.task-wave.w1" ]
-  rm -f "$REPO/.claude/telemetry/.task-dispatch.TASK-1"
-  count TASK-2 14
-  run corehook hooks/task-budget-counter.sh '{"session_id":"w1"}'
-  [ "$status" -eq 2 ]
-  [[ "$output" == *"[TASK-2] 15 tool calls"* ]]
-  [ ! -f "$REPO/.claude/telemetry/.task-wave.w1" ]
-}
-
-@test "C3: single-task nag unchanged and emits a task-budget telemetry event" {
-  command -v jq >/dev/null 2>&1 || skip "jq not available"
-  arm TASK-9 S; count TASK-9 14
-  run corehook hooks/task-budget-counter.sh '{"session_id":"s1"}'
-  [ "$status" -eq 2 ]
-  [[ "$output" == *"[TASK-9] 15 tool calls against budget S=30"* ]]
-  jq -s -e '[.[] | select(.hook=="task-budget")][0] | .detail.task=="TASK-9" and .detail.count==15 and .detail.budget==30 and .outcome=="nagged" and .outcome_class=="flagged"' \
-    "$REPO/.claude/telemetry/events.jsonl"
-}
 
 # ---------- C4 enforce-state-update ----------
 
@@ -150,12 +90,12 @@ seed() { # tracked code + (optionally) tracked state files, one commit
   [ "$status" -eq 2 ]
 }
 
-@test "C4b: right after a compaction, pre-compaction uncommitted work does not block" {
+@test "C4b: with no earlier mark, uncommitted work from before the session does not block" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
   seed
   printf 'pre-compact work\n' >> "$REPO/code.txt"
   touch -d '2 hours ago' "$REPO/code.txt"
-  # The compact SessionStart re-stamps this session's marker.
+  # First marker for this session id: pre-existing dirt is not its work.
   corehook hooks/session-start-marker.sh '{"session_id":"c1","source":"compact"}' >/dev/null
   run corehook hooks/enforce-state-update.sh '{"session_id":"c1"}'
   [ "$status" -eq 0 ]
@@ -174,47 +114,74 @@ seed() { # tracked code + (optionally) tracked state files, one commit
   [ "$status" -eq 0 ]
 }
 
-# ---------- C5 framework-drift-guard ----------
-
-dirty_tree() { # dirty_tree <dir> — 4 tracked files, then modify all
-  mkdir -p "$REPO/$1"
-  for f in a b c d; do printf '1\n' > "$REPO/$1/$f.txt"; done
-  ( cd "$REPO" && git add -A && git commit -qm seed )
-  for f in a b c d; do printf '2\n' >> "$REPO/$1/$f.txt"; done
+@test "Stop gate: STATUS.md alone is enough; TASKS and progress are not demanded" {
+  command -v jq >/dev/null 2>&1 || skip "jq not available"
+  seed
+  corehook hooks/session-start-marker.sh '{"session_id":"s1"}' >/dev/null
+  printf 'work\n' >> "$REPO/code.txt"
+  # TASKS.md + progress without STATUS.md still asks (once, and softly).
+  printf 'x\n' >> "$REPO/.claude/TASKS.md"; printf 'x\n' >> "$REPO/.claude/claude-progress.txt"
+  run corehook hooks/enforce-state-update.sh '{"session_id":"s1"}'
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"if not, just finish"* ]]
+  printf 'handoff\n' >> "$REPO/.claude/STATUS.md"
+  run corehook hooks/enforce-state-update.sh '{"session_id":"s1"}'
+  [ "$status" -eq 0 ]
 }
 
-@test "C5: Indicator 1 is throttled (prompt 1, then every 8 prompts), not every prompt" {
+@test "Stop gate: STATUS.md committed during the session satisfies it; a lookalike does not" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
-  dirty_tree 01_Project
-  local fired=0 i
-  for i in $(seq 1 9); do
-    run corehook hooks/framework-drift-guard.sh '{"session_id":"d1"}'
-    [[ "$output" == *"uncommitted project file changes"* ]] && fired=$((fired + 1))
+  seed
+  corehook hooks/session-start-marker.sh '{"session_id":"s2"}' >/dev/null
+  printf 'x\n' > "$REPO/DEPLOY-STATUS.md"
+  ( cd "$REPO" && git add DEPLOY-STATUS.md && git commit -qm "docs: update STATUS.md" )
+  run corehook hooks/enforce-state-update.sh '{"session_id":"s2"}'
+  [ "$status" -eq 2 ]
+  printf 'x\n' >> "$REPO/.claude/STATUS.md"
+  ( cd "$REPO" && git add .claude/STATUS.md && git commit -qm "docs: status" )
+  run corehook hooks/enforce-state-update.sh '{"session_id":"s2"}'
+  [ "$status" -eq 0 ]
+}
+
+@test "session marker: compact and resume keep the mark while uncommitted work exists" {
+  command -v jq >/dev/null 2>&1 || skip "jq not available"
+  seed
+  for src in compact resume; do
+    rm -f "$REPO"/.claude/.session-start-commit.*
+    printf '%s\nstarted=1000\n' "$(git -C "$REPO" rev-parse HEAD)" > "$REPO/.claude/.session-start-commit.k1"
+    printf 'pre-compact work\n' >> "$REPO/code.txt"
+    corehook hooks/session-start-marker.sh "{\"session_id\":\"k1\",\"source\":\"$src\"}" >/dev/null
+    grep -q '^started=1000$' "$REPO/.claude/.session-start-commit.k1"
+    run corehook hooks/enforce-state-update.sh '{"session_id":"k1"}'
+    [ "$status" -eq 2 ]
   done
-  [ "$fired" -eq 2 ]
+  # Only bookkeeping dirty: nothing to protect, so the mark is refreshed.
+  ( cd "$REPO" && git checkout -q -- code.txt )
+  printf 'x\n' >> "$REPO/.claude/TASKS.md"
+  corehook hooks/session-start-marker.sh '{"session_id":"k1","source":"compact"}' >/dev/null
+  ! grep -q '^started=1000$' "$REPO/.claude/.session-start-commit.k1"
 }
 
-@test "C5: dead 01_Project/ default warns once and falls back to any non-.claude path" {
-  command -v jq >/dev/null 2>&1 || skip "jq not available"
-  dirty_tree src
-  run corehook hooks/framework-drift-guard.sh '{"session_id":"l1"}'
-  [[ "$output" == *"Shown once"* ]]
-  [[ "$output" == *"4 uncommitted project file changes"* ]]
-  run corehook hooks/framework-drift-guard.sh '{"session_id":"l2"}'
-  [[ "$output" != *"Shown once"* ]]
-  [[ "$output" == *"4 uncommitted project file changes"* ]]   # new session, throttle reset, fallback still live
+@test "session marker: sweeps stale dispatch markers, keeps fresh ones" {
+  seed
+  touch -d '4 days ago' "$REPO/.claude/telemetry/.task-dispatch.TASK-1" "$REPO/.claude/telemetry/.task-count.TASK-1"
+  touch "$REPO/.claude/telemetry/.task-dispatch.TASK-2"
+  corehook hooks/session-start-marker.sh '{"session_id":"m1"}' >/dev/null
+  [ ! -e "$REPO/.claude/telemetry/.task-dispatch.TASK-1" ]
+  [ ! -e "$REPO/.claude/telemetry/.task-count.TASK-1" ]
+  [ -e "$REPO/.claude/telemetry/.task-dispatch.TASK-2" ]
 }
 
-@test "C5: no layout warning when 01_Project/ is tracked or the pattern is configured" {
+@test "hooks.json: nothing registered per prompt or after tool calls; attended guard exits before any script" {
   command -v jq >/dev/null 2>&1 || skip "jq not available"
-  dirty_tree 01_Project
-  run corehook hooks/framework-drift-guard.sh '{"session_id":"n1"}'
-  [[ "$output" != *"Shown once"* ]]
-  rm -rf "$REPO/01_Project" "$REPO/.claude/.drift-state"
-  ( cd "$REPO" && git add -A && git commit -qm rm )
-  printf 'HEALTHCHECK_SOURCE_DIRS="app/"\n' > "$REPO/.claude/healthcheck.conf"
-  dirty_tree src
-  run corehook hooks/framework-drift-guard.sh '{"session_id":"n2"}'
-  [[ "$output" != *"Shown once"* ]]
-  [[ "$output" != *"uncommitted project file changes"* ]]   # src/ is outside the configured app/
+  for p in ccmaf ccmaf-kernel; do
+    jq -e '.hooks | (has("PostToolUse") or has("UserPromptSubmit")) | not' "$FW_REPO_ROOT/plugins/$p/hooks/hooks.json"
+  done
+  cmd=$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$CORE/hooks/hooks.json" | tr -d '\r')
+  # Attended: succeeds even with a plugin root that does not exist.
+  run env -u CLAUDE_UNATTENDED CLAUDE_PROJECT_DIR="$REPO" CLAUDE_PLUGIN_ROOT=/nonexistent bash -c "$cmd" </dev/null
+  [ "$status" -eq 0 ]
+  # Unattended: the real guard runs and denies a question.
+  run env CLAUDE_UNATTENDED=1 CLAUDE_PROJECT_DIR="$REPO" CLAUDE_PLUGIN_ROOT="$CORE" bash -c "$cmd" <<< '{"tool_name":"AskUserQuestion","tool_input":{}}'
+  [ "$status" -eq 2 ]
 }

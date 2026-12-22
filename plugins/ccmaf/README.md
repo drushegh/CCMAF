@@ -38,16 +38,15 @@ tool), and `.claude/statusline.sh`.
 
 ## Hooks (all v2-gated, cd-anchored to the project)
 
-SessionStart: `core-context` (≤8KB digest + check chain + boot view; the
+SessionStart: `core-context` (≤8KB: digest, check results and a board index; the
 10KB inline ceiling is probe-verified) · `session-reanchor` ·
 `session-start-marker` · `guard-interpreter-check` (monitors the kernel's
 guard) — plus `.core-present` liveness for the kernel's blackout warning.
-Stop: `enforce-state-update`. PreCompact/PostCompact: snapshot/archive.
-UserPromptSubmit + PostToolUse: `framework-drift-guard`,
-`checkpoint-watermark`. PostToolUse: `task-budget-counter` (per-task
-S≈30/M≈60/L≈120 nags). PreToolUse: `unattended-guard`
+Stop: `enforce-state-update` (asks once for a STATUS.md note when work was done). PreCompact/PostCompact: snapshot/archive.
+PreToolUse: `unattended-guard`
 (`CLAUDE_UNATTENDED=1`: denies AskUserQuestion; halts mutating tools on
-doctor-CRITICAL, writing `.claude/unattended-halt.md`).
+doctor-CRITICAL, writing `.claude/unattended-halt.md`; attended sessions skip it).
+Nothing runs on your prompts or after tool calls.
 
 ## Commands
 

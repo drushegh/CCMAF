@@ -15,7 +15,7 @@
 # (documented behaviour), so no JSON wrapping is needed.
 set -u
 
-# Opportunistic housekeeping: prune budget counters from long-dead sessions.
+# Opportunistic housekeeping: remove counters left by the retired budget hook.
 # Best-effort; never let it affect the hook outcome.
 find "${HOME}/.ccmaf-kernel" -name 'budget-*.count' -mtime +2 -delete 2>/dev/null || true
 
@@ -23,7 +23,7 @@ src=""
 if [ ! -t 0 ]; then
   src=$(head -c 4096 2>/dev/null | sed -n 's/.*"source"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
 fi
-if [ "$src" = "resume" ]; then
+if [ "$src" = "resume" ] || [ "$src" = "fork" ]; then   # both carry the earlier context
   exit 0
 fi
 
@@ -35,7 +35,7 @@ if [ -f "${CLAUDE_PROJECT_DIR:-.}/.claude/.framework-version" ]; then
   [ -d "$root/.claude/telemetry" ] && touch "$root/.claude/telemetry/.kernel-present" 2>/dev/null
   # v2 adaptation (CORE-DESIGN §0): coverage-blackout warning. A v2-line
   # project whose ccmaf core plugin isn't emitting its liveness marker has
-  # silently lost budgets, the session digest, and Stop enforcement — and
+  # silently lost the session digest and Stop enforcement — and
   # this deference branch would otherwise stay mute about it. Grace: skip
   # while .framework-version itself is <1 day old (a fresh migration's first
   # session may run before core's marker lands).
@@ -43,7 +43,7 @@ if [ -f "${CLAUDE_PROJECT_DIR:-.}/.claude/.framework-version" ]; then
     m="$root/.claude/telemetry/.core-present"
     fresh_version=$(find "$root/.claude/.framework-version" -mtime -1 2>/dev/null)
     if [ -z "$fresh_version" ] && { [ ! -f "$m" ] || [ -n "$(find "$m" -mtime +7 2>/dev/null)" ]; }; then
-      printf 'WARNING (ccmaf-kernel): this is a CCMAF v2 project but the ccmaf core plugin shows no recent activity — per-task budgets, the session digest, and Stop-hook state enforcement may be OFF. Check `claude plugin list` and install/enable the ccmaf plugin.\n'
+      printf 'WARNING (ccmaf-kernel): this is a CCMAF v2 project but the ccmaf core plugin shows no recent activity — the session digest and Stop-hook state enforcement may be OFF. Check `claude plugin list` and install/enable the ccmaf plugin.\n'
     fi
   fi
   exit 0

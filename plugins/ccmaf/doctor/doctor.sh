@@ -27,10 +27,7 @@
 #   6. (retired — multi-project mode removed, TASK-023; number kept stable)
 #   7. TASKS.md has no duplicate TASK-NNN heading IDs.
 #   8. (retired — framework-self mode removed, TASK-054; number kept stable)
-#   9. Detector-consumer determinism: if any framework code added in
-#      recent commits references .claude/review-findings.md or its
-#      rotated archive as INPUT (not just output), warn unless
-#      /healthcheck --verify has been run since.
+#   9. (retired 2026-12 — detector-consumer check, a no-op on v2; number kept stable)
 #  10. statusLine.command reads stdin, not the nonexistent
 #      $CLAUDE_STATUS_JSON env var.
 #  11. GNU toolchain capabilities present (find -printf, date -d, sed -i).
@@ -482,113 +479,6 @@ check_task_duplicates() {
 # along with framework-self mode itself. Number retained so later check numbers
 # stay stable across docs and findings history.
 
-# --- Check 9: Detector-consumer determinism --------------------------
-# If any framework script/hook/agent has been recently added or modified
-# to READ .claude/review-findings.md (or its rotated archive) — i.e.,
-# build automation on top of /healthcheck output — warn unless
-# /healthcheck --verify has run since the introducing commit. This is
-# the BUG-001 defense: don't ship consumers against a detector that
-# hasn't had its determinism verified.
-#
-# Heuristic: search framework-owned paths for files modified in the
-# last 30 commits that grep for `review-findings` and look like they
-# READ the file (cat, head, grep, jq, parse) rather than just APPEND
-# (the rotation case and the normal write pattern).
-check_detector_consumers() {
-  # Files to scan: framework code only (not docs, not the runbook itself).
-  # `.claude/framework/doctor/` is intentionally EXCLUDED — doctor.sh is
-  # the checker for this invariant and its check pattern necessarily
-  # contains the string "review-findings", which would cause a self-match.
-  #
-  # v2 GAP (flagged, left UNSWAPPED — not a mechanical path fix): this
-  # check's premise is git-log HISTORY of the CONSUMER's own repo. Under
-  # v2, insights/ and audit/ are plugin code living in a SEPARATE repo (the
-  # ccmaf marketplace) — no per-consumer `git log` can ever see their
-  # commits, so swapping these paths to ${CLAUDE_PLUGIN_ROOT} would not make
-  # the check work (git -C "$PROJECT_ROOT" cannot see history outside its
-  # own tree); it would just no-op for a different reason. Left pointing at
-  # the v1 consumer paths (naturally empty/no-op on a v2 project, since they
-  # never existed in ITS history) rather than guessing a swap that cannot
-  # function either way. A real BUG-001 defense for plugin-owned code
-  # belongs in the plugin repo's own CI, not per-consumer doctor.
-  local scan_paths=(
-    "$PROJECT_ROOT/.claude/hooks"
-    "$PROJECT_ROOT/.claude/framework/insights"
-    "$PROJECT_ROOT/.claude/framework/audit"
-  )
-  # The runbook itself (healthcheck.md) is the producer, not a consumer.
-  # The scrape-review-findings.sh script is a known legitimate consumer
-  # (insights pipeline) — it's older than this check and pre-existed
-  # BUG-001's surfacing.
-  local known_consumers="scrape-review-findings.sh"
-
-  local recently_changed=""
-  recently_changed=$(git -C "$PROJECT_ROOT" log --name-only --pretty=format: -30 -- \
-    "${scan_paths[@]}" 2>/dev/null \
-    | sort -u | grep -v '^$' || true)
-  [ -z "$recently_changed" ] && return
-
-  # Collect existing, non-known-consumer candidates (pure-bash filter — no
-  # per-item basename/grep spawns; the old loop spawned basename + up to two
-  # greps PER changed file, ~29 files ≈ 3.9s on Windows). `${f##*/}` is basename.
-  local candidates=()
-  while IFS= read -r f; do
-    [ -z "$f" ] && continue
-    [ -f "$PROJECT_ROOT/$f" ] || continue
-    case "${f##*/}" in "$known_consumers") continue ;; esac
-    candidates+=("$PROJECT_ROOT/$f")
-  done <<<"$recently_changed"
-
-  # Does the file READ review-findings? One multi-file `grep -l` over ALL
-  # candidates in a SINGLE spawn (both read-like patterns alternated), instead
-  # of two greps per file. `grep -l` prints the (absolute) paths that matched;
-  # strip the root prefix back to the relative form the rest of the check uses.
-  local suspect_files=()
-  if [ ${#candidates[@]} -gt 0 ]; then
-    while IFS= read -r hit; do
-      [ -z "$hit" ] && continue
-      suspect_files+=("${hit#"$PROJECT_ROOT"/}")
-    done < <(grep -lE '(cat|head|tail|jq|grep|awk|sed)[[:space:]][^|]*review-findings|<[[:space:]]*[^|<>]*review-findings' "${candidates[@]}" 2>/dev/null || true)
-  fi
-
-  [ ${#suspect_files[@]} -eq 0 ] && return
-
-  # Has /healthcheck --verify been run since the most recent of these
-  # files was last touched? The marker is a determinism summary under
-  # .claude/review-findings/_determinism-*.md.
-  # Portable mtime (DA-H8): GNU stat -c, BSD stat -f, GNU date -r, else 0.
-  # The old bare `date -r` is a different flag on BSD date (epoch display,
-  # not file mtime) so the check silently degraded off-GNU.
-  _mtime() {
-    stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null \
-      || date -r "$1" +%s 2>/dev/null || echo 0
-  }
-
-  local newest_consumer_mtime=0
-  for f in "${suspect_files[@]}"; do
-    local m
-    m=$(_mtime "$PROJECT_ROOT/$f")
-    [ "$m" -gt "$newest_consumer_mtime" ] && newest_consumer_mtime="$m"
-  done
-
-  local newest_verify_mtime=0
-  if [ -d "$PROJECT_ROOT/.claude/review-findings" ]; then
-    local v vf
-    # Portable replacement for `find -printf '%T@'` (GNU-only, DA-H8).
-    while IFS= read -r vf; do
-      v=$(_mtime "$vf")
-      [ "$v" -gt "$newest_verify_mtime" ] && newest_verify_mtime="$v"
-    done < <(find "$PROJECT_ROOT/.claude/review-findings" -name '_determinism-*.md' 2>/dev/null)
-  fi
-
-  if [ "$newest_verify_mtime" -lt "$newest_consumer_mtime" ]; then
-    local files_csv
-    files_csv=$(printf '%s, ' "${suspect_files[@]}")
-    files_csv="${files_csv%, }"
-    add_finding "WARNING" "detector-consumer" "Recent framework changes ($files_csv) appear to READ \`.claude/review-findings.md\` — i.e., consume /healthcheck output. No \`/healthcheck --verify\` run found since these files were modified. Run \`/healthcheck --verify 3\` and confirm output is stable before relying on these consumers. Rationale: BUG-001 (2026-04-26) — consumers built on non-deterministic detector output silently shipped against unreliable data."
-  fi
-}
-
 # --- Check 10: statusline reads stdin, not a phantom env var ----------
 # Claude Code delivers statusline data as JSON on STDIN. There is no
 # CLAUDE_STATUS_JSON env var — a command that reads it renders permanent
@@ -925,8 +815,7 @@ check_state_structure() {
 # Done entries to tasks-archive.md inside the same window this check
 # looks at, an archived task disappears from "Done at HEAD" and is
 # undercounted. This is a conservative miss (undercounts, never
-# overcounts) and matches the risk tolerance check_detector_consumers
-# (Check 9) already accepts for its own git-log heuristic.
+# overcounts).
 check_reconcile_due() {
   local wm="$PROJECT_ROOT/.claude/telemetry/.last-reconcile"
   local tasks="$PROJECT_ROOT/.claude/TASKS.md"
@@ -1313,7 +1202,6 @@ _run check_manifest_paths
 _run check_kernel_present
 _run check_framework_version
 _run check_task_duplicates
-_run check_detector_consumers
 _run check_statusline
 _run check_gnu_toolchain
 _run check_state_file_leak

@@ -63,7 +63,7 @@ defaults to **terra**; `fable` cannot image-gen (no `image_gen` tool — Claude 
 ## Honest verification confidence (do not conflate)
 
 - **`claude-agent` (fable): server-attested.** `.message.model` is the model id the Anthropic
-  API *returned*. A PASS proves the server served `claude-fable-5`.
+  API *returned*. A PASS proves the server served `claude-fable-5-2`.
 - **`codex` (sol/terra/luna): client-attested.** The session log records the model the CLI
   *requested*. A PASS proves the pinned CLI ran and the session confirms this model + nonce were
   requested and a response was produced — it does NOT prove the server served that exact model.
@@ -117,7 +117,7 @@ orchestrator-state rule — cite verbatim, never reconstruct):
 ## Verdicts (verbatim)
 | advisor | attestation | model | verdict (quoted one-liner) |
 | sol   | client-attested | gpt-5.6-sol    | "…" |
-| fable | server-attested | claude-fable-5 | "…" |
+| fable | server-attested | claude-fable-5-2 | "…" |
 
 ## Disagreements (the expensive information — first)
 - <point>: sol says "…" ; fable says "…" (why they differ)

@@ -1,25 +1,15 @@
+---
+description: Five-advisor council with peer review and a verdict. Use for "council this" or "pressure-test this".
+---
 # /council — Convene a Council of Agents
 
 Run a high-stakes decision through five independent advisors who deliberate, peer-review each other anonymously, and produce a synthesised verdict plus a scannable HTML report.
 
-> **PLUGIN NOTES (council plugin build):** (1) The council agents ship inside
-> this plugin, so their subagent types are namespaced — spawn
-> `council:council-contrarian`, `council:council-chairman`, etc. If a
-> namespaced type errors as unknown on this Claude Code version, fall back to
-> the bare `council-…` name — but note: in a repo that also carries bundled
-> CCMAF council agents (the pre-v2.0 dual-install window), the bare name
-> resolves to the BUNDLED copies, which may lag the plugin's; prefer the
-> namespaced form. (2) The command itself is namespaced too — `/council:council`;
-> where this runbook says `/council`, read the namespaced form. (3)
-> Deliberations write to `.claude/council/` in the working repo and are local
-> working papers, not content to commit. Before Phase 0, ALWAYS verify the
-> tree is ignored: `git check-ignore -q .claude/council/probe` (exit 0 =
-> ignored, nothing to do). If not ignored, add a local-only exclude:
+> **PLUGIN NOTES:** Spawn the agents as `council:council-<name>`; if that type is
+> unknown, use the bare `council-<name>`. Before Phase 0 writes anything, check that
+> `git check-ignore -q .claude/council/probe` succeeds. If it does not, run
 > `printf '\n%s\n' '.claude/council/' >> "$(git rev-parse --git-path info/exclude)"`
-> (creates the file if absent; the leading newline guards against a missing
-> trailing newline) and re-run the probe to confirm. Only if you must edit
-> `.gitignore` instead, use the same newline guard and tell the user you
-> modified a tracked file.
+> and check again: deliberations are local working papers, not content to commit.
 
 ## When to Invoke
 
@@ -53,7 +43,7 @@ In strong-trigger cases, **proactively suggest** `/council` once: "This sounds l
 - **Outsider** — fresh eyes, catches insider blind spots
 - **Executor** — Monday-morning feasibility
 
-A sixth agent, the **Chairman**, synthesises the council's output and writes the transcript and HTML report.
+A sixth agent, the **Chairman**, synthesises the council's output and writes the verdict and HTML report.
 
 ## Protocol (run in this exact order)
 
@@ -140,58 +130,29 @@ Save each review to `.claude/council/<run-id>/phase2-<advisor>.md`.
 
 ### Phase 3 — Chairman synthesis (single call)
 
-Send **one Task tool call** to `council:council-chairman` (bare
-`council-chairman` only as the PLUGIN NOTES fallback):
+Send **one Task tool call** to `council:council-chairman`:
 
 ```
-## Framed question
-<paste>
+Read these, all in `.claude/council/<run-id>/`: `question.md`, the five
+`phase1-<advisor>.md` takes, `anon-map.json` (A-E → advisor) and the five
+`phase2-<advisor>.md` reviews.
 
-## Phase 1 — Independent Takes (with attribution)
-### Contrarian
-<phase1-contrarian.md content>
-
-### First Principles
-<phase1-first-principles.md content>
-
-### Expansionist
-<phase1-expansionist.md content>
-
-### Outsider
-<phase1-outsider.md content>
-
-### Executor
-<phase1-executor.md content>
-
-## Phase 2 — Peer Reviews (anonymised)
-### Anonymisation map
-A = <advisor>, B = <advisor>, C = <advisor>, D = <advisor>, E = <advisor>
-(advisors saw the responses without these labels)
-
-### Contrarian's review
-<phase2-contrarian.md content>
-
-### First Principles' review
-<phase2-first-principles.md content>
-
-### Expansionist's review
-<phase2-expansionist.md content>
-
-### Outsider's review
-<phase2-outsider.md content>
-
-### Executor's review
-<phase2-executor.md content>
-
-## Output
-Per your agent definition, write two files:
-- `.claude/council/<run-id>/transcript.md`
-- `.claude/council/<run-id>/report.html`
-
-Both must include the synthesis (agree / clash / blind spots / recommendation / single next step).
+Per your agent definition, write `synthesis.md` and `report.html` in that folder.
 ```
 
-Wait for the chairman to confirm both files were written.
+Wait for the chairman to confirm both files were written. Then assemble the record
+yourself, so nobody retypes the takes:
+
+```bash
+( cd ".claude/council/<run-id>" && {
+  echo "# Council deliberation"
+  for f in question phase1-{contrarian,first-principles,expansionist,outsider,executor}; do
+    printf '\n## %s\n\n' "$f"; cat "$f.md"; done
+  printf '\n## Letters used in the reviews\n\n'; cat anon-map.json
+  for f in phase2-{contrarian,first-principles,expansionist,outsider,executor} synthesis; do
+    printf '\n## %s\n\n' "$f"; cat "$f.md"; done
+} > transcript.md )
+```
 
 ### Phase 4 — Surface to the user
 
@@ -202,31 +163,6 @@ Print to the user:
 
 Suggest opening the HTML report: `start .claude/council/<run-id>/report.html` (Windows) or equivalent.
 
-## Output Layout
-
-```
-.claude/council/<run-id>/
-├── question.md            # framed question (orchestrator wrote it)
-├── phase1-contrarian.md
-├── phase1-first-principles.md
-├── phase1-expansionist.md
-├── phase1-outsider.md
-├── phase1-executor.md
-├── responses-anon.md      # input for phase 2
-├── anon-map.json          # A-E → advisor mapping
-├── phase2-contrarian.md
-├── phase2-first-principles.md
-├── phase2-expansionist.md
-├── phase2-outsider.md
-├── phase2-executor.md
-├── transcript.md          # chairman wrote this
-└── report.html            # chairman wrote this
-```
-
-The whole `.claude/council/` tree must be git-ignored — deliberations stay
-local. The PLUGIN NOTES check (item 3) verifies and, if needed, establishes
-that before Phase 0 writes anything; do not skip it.
-
 ## Constraints
 
 - Phase 1 and Phase 2 advisor calls **must** be issued as parallel Task tool calls in a single message each. Sequential is wrong — it lets later advisors anchor on earlier output.
@@ -236,6 +172,6 @@ that before Phase 0 writes anything; do not skip it.
 
 ## Failure Modes
 
-- **Advisor returns >300 words for phase 1:** truncate when feeding to phase 2; note in transcript that response was truncated.
-- **Advisor refuses or returns empty:** retry once with a sharpened prompt; if still empty, note "no response" in the transcript and proceed with four advisors.
+- **Advisor returns >300 words for phase 1:** truncate when feeding to phase 2, and note it at the end of that phase-1 file.
+- **Advisor refuses or returns empty:** retry once with a sharpened prompt; if still empty, write "no response" as that file (phase 1 or phase 2) and proceed with four advisors.
 - **Chairman fails to write either file:** retry the Task call once; if still failing, write a minimal verdict yourself from the phase 1 + 2 artefacts and flag the failure.

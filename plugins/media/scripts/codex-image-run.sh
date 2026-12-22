@@ -144,6 +144,12 @@ if [[ -e "$target" ]]; then
   mv -f "$target" "$backup" || { status "ERROR cannot move the existing $target aside"; exit 2; }
 fi
 
+# codex is a native binary on Windows: give it Windows-form paths, and keep ours for the shell.
+target_native="$target"; outdir_native="$outdir_abs"
+if command -v cygpath >/dev/null 2>&1; then
+  target_native="$(cygpath -m "$target")"; outdir_native="$(cygpath -m "$outdir_abs")"
+fi
+
 # ── Build the prompt: use image_gen, save to the exact path, honour the copy-zone contract ─
 prompt="$(cat <<PROMPT
 Generate ONE image using your built-in image_gen tool (built-in mode — no API key).
@@ -153,7 +159,7 @@ $(cat "$brief_file")
 === END BRIEF ===
 
 SAVE the final image as a PNG to EXACTLY this absolute path (create nothing else, edit no other
-files): $target
+files): $target_native
 Use ONLY image_gen plus the single save — do not list, read, or search any other files, and run
 no other commands (the brief above is complete; exploring burns quota and adds nothing).
 Then, as the VERY LAST line of your reply, print exactly:
@@ -172,7 +178,7 @@ printf '%s' "$prompt" | env CODEX_HOME="$real_home" "$CODEX" exec \
   -c "model_reasoning_effort=$effort" \
   ${win_sandbox[@]+"${win_sandbox[@]}"} \
   -s workspace-write \
-  -C "$outdir_abs" \
+  -C "$outdir_native" \
   --skip-git-repo-check \
   --json \
   -o "$run_dir/last.txt" \
@@ -261,7 +267,8 @@ if [[ "$saved" == *.png && "${CLAUDE_IMAGE_NO_WEBP:-0}" != 1 ]]; then
 import sys
 from PIL import Image
 src, dst = sys.argv[1], sys.argv[2]
-im = Image.open(src).convert("RGB")
+im = Image.open(src)
+im = im.convert("RGBA" if "A" in im.getbands() or "transparency" in im.info else "RGB")
 w, h = im.size
 if w > 1600:
     im = im.resize((1600, round(h * 1600 / w)), Image.LANCZOS)

@@ -30,21 +30,6 @@ last Rolling Summary update:
    `.claude/archive/progress-archive.txt` and keep the most
    recent 15
 
-## Framework Metrics
-
-Update framework-metrics.md:
-
-1. Read `.claude/telemetry/.hook-metrics` for raw hook counters (written by
-   `${CLAUDE_PLUGIN_ROOT}/insights/rollup.sh`)
-2. Read `.claude/review-findings.md` for review finding stats
-   (total, acted on, ignored, wontfix)
-3. Count bugs in the Bug-Fix Lane of TASKS.md (reported, fixed, cycle time)
-4. Check for contract drift events in recent review findings
-5. Fill in the metric tables in framework-metrics.md
-6. Reset raw counters in `.claude/telemetry/.hook-metrics`
-7. Note any actionable insights — if a metric looks bad, log a suggestion
-   in FRAMEWORK-SUGGESTIONS.md
-
 ## State File Archiving
 
 Every archive lives under ONE directory, `.claude/archive/` — the same place

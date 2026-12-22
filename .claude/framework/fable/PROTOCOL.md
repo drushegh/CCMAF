@@ -26,7 +26,7 @@ files finish there, verified with `_fable/verify-turn.sh`; new topics always use
 
 ## Config
 
-- `FABLE_MODEL` (default `claude-fable-5`) — the required model id. A config value, not a
+- `FABLE_MODEL` (default `claude-fable-5-2`) — the required model id. A config value, not a
   hardcoded literal: change it here / in the env if the Fable model id changes.
 - `FABLE_TRANSCRIPT_GLOB` — override if your harness stores subagent transcripts somewhere
   other than `~/.claude/projects/*/*/subagents/*.jsonl`.

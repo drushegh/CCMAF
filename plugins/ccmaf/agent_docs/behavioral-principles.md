@@ -23,7 +23,8 @@ needs the full rigor. For anything non-trivial, apply them.
 **Don't assume. Don't hide confusion. Surface tradeoffs.**
 
 - **State assumptions explicitly.** If uncertain, ask — use the
-  AskUserQuestion tool rather than guessing. A wrong guess discovered at
+  AskUserQuestion tool rather than guessing (a subagent cannot ask: it
+  returns `blocked: <question>`). A wrong guess discovered at
   review time is far more expensive than a clarifying question.
 - **If multiple interpretations exist, present them.** Do not silently
   pick the plausible one. List the options with tradeoffs and let the
@@ -224,7 +225,7 @@ version now, record the scope decision you defaulted as an `Assumptions:`
 bullet (Principle 4), and challenge the scope in the same handoff: "Did X;
 Y covers the asked case. Need the full X? Say so." This is *not* licence to
 guess past a real blocker: where the spec, contracts, and decisions log give
-you no defensible minimum, ask via AskUserQuestion rather than guessing —
+you no defensible minimum, ask (a subagent returns `blocked: <question>`) rather than guessing —
 and a contract *widening* still escalates to the Architect. Default-and-
 disclose when a defensible minimum exists; ask when it does not.
 
@@ -291,8 +292,7 @@ delegated subagent session, even when your brief forgets to repeat them:
 
 Rationale: a subagent commit skips the orchestrator's diff review, can
 race parallel siblings on shared state files, and produces commits
-without verified task linkage. Reviewers check for this (see the
-reviewer checklist) — a direct subagent commit is itself a finding.
+without verified task linkage. A direct subagent commit is itself a finding.
 
 ---
 

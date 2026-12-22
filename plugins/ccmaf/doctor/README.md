@@ -25,7 +25,7 @@ writes a findings file when any invariant is broken.
 | 6 | *(retired 2026-06-10 — multi-project mode removed, TASK-023)* | — | Number kept so later checks stay stable |
 | 7 | No duplicate TASK-ID headings in TASKS.md | WARNING | Breaks commit linkage and status tracking |
 | 8 | *(retired 2026-06 — framework-self mode removed, TASK-054)* | — | Number kept so later checks stay stable |
-| 9 | Framework code newly consuming `review-findings.md` as input has a `/healthcheck --verify` run since | WARNING | Building on an unvalidated detector repeats the BUG-001 mistake |
+| 9 | *(retired 2026-12-22 — the `/healthcheck --verify` mode it watched was removed, TASK-220)* | — | Number kept so later checks stay stable |
 | 10 | `statusLine.command` reads stdin, not the nonexistent `$CLAUDE_STATUS_JSON` env var | WARNING | Statusline renders permanent `?` placeholders — context-awareness rules assume the percentage is visible |
 | 11 | GNU toolchain capabilities present (`find -printf`, `date -d`, GNU `sed -i`) | WARNING | On BSD/macOS userlands these features go silently dead — throttles never engage, rewrites skip (DA-C8) |
 | 12 | Root `GOTCHAS.md` / `FRAMEWORK-SUGGESTIONS.md` free of leaked upstream framework-dev entries | WARNING | Pre-2026-06-10 clones inherited the upstream repo's own dev notes (TASK-027 leak) — noise that misleads every session reading state files |
@@ -47,20 +47,6 @@ bash "${CLAUDE_PLUGIN_ROOT}/doctor/doctor.sh"
 
 A clean run prints `doctor: clean (N checks)`. If anything's wrong, you'll see a summary line and the
 details will be in `.claude/.framework-doctor-findings.md` at the project root.
-
-## Known v2 gap (Wave A1 port, TASK-171 — not silently papered over)
-
-One check still encodes a v1-only assumption that a path-only port cannot
-fix without rewriting its logic. (Check 5 used to be listed here too; it now
-validates the v2 `.framework-version` shape — `FRAMEWORK_LINE=v2` +
-`SCAFFOLD_REV` — and no longer false-CRITICALs v2 projects.)
-
-- **Check 9** (detector-consumer determinism / BUG-001 defense) reads
-  `git log` on the CONSUMER's own repo for recent changes to `insights/` and
-  `audit/`. Those now live in the plugin's own separate repo, so no
-  per-consumer `git log` can ever see their history — the check silently
-  no-ops in every v2 project. A real defense for plugin-owned code belongs
-  in the plugin repo's own CI.
 
 ## What the findings file contains
 

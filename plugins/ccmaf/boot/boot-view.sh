@@ -1,139 +1,122 @@
 #!/usr/bin/env bash
 set -uo pipefail
-# boot-view.sh — stateless cold-start view generator (OPT P2, TASK-138).
+# boot-view.sh — stateless cold-start INDEX (stdout only, never a file).
 #
-# Emits (to STDOUT ONLY, never a file) the exact slices the cold-start spec
-# already mandates — non-Done tasks (with their lifecycle sections), current
-# STATUS, the 10 newest decisions, and the progress head — so the model reads ONE
-# compact view instead of paging 4 large files. Regenerated every boot; NEVER
-# persisted → no staleness surface, no second source of truth (the round-2
-# cross-review's rule: a stateless view kills staleness; extraction-completeness
-# verification kills silent omission — you need BOTH).
+# Prints pointers, not bodies: the newest work-in-progress note, STATUS blockers
+# and next steps, the headings of open tasks, and counts for the rest. The
+# SessionStart output has a hard size ceiling, and the old verbatim view (133 KB
+# on a mature board) was truncated away before it reached STATUS at all. The
+# model reads a task's own entry when it picks the task up.
 #
-# FAIL-CLOSED completeness: for TASKS, the entry headings in the emitted view must
-# EQUAL (same headings, same order) the non-Done entry headings derived by a
-# SEPARATE pass (a heading-only shell scan, not the awk emitter), and that pass's
-# non-Done + Done counts must sum to the file's total; IDs must be unique. Any
-# anomaly prints ONE line to stderr and exits 2 —
-# the caller then falls back to the full-file reads. Dependency-light (awk/grep/
-# sed only — runs every cold start). CRLF-tolerant.
+# Order is by importance, because core-context.sh cuts the END off when the whole
+# start-up text is too long: STATUS, newest progress note, tasks, decisions.
 #
-# PROMOTED to primary (v2, CORE-DESIGN §2): core-context.sh's cold-start.sh calls
-# this directly. Its fail-closed exit-2 contract is unchanged — cold-start.sh
-# converts a non-zero exit into printed content rather than propagating it (the
-# SessionStart hook must always exit 0).
+# FAIL-CLOSED: a duplicate task ID or an unclosed HTML comment in TASKS.md prints
+# one line to stderr and exits 2; cold-start.sh turns that into a "read the files
+# directly" line. A task heading in the wrong shape is listed as malformed, never
+# dropped. Every slice is byte-capped and says so when cut.
 
-# v2 adaptation: the old fallback (git rev-parse, else a BASH_SOURCE-relative
-# .../../../..) assumed a fixed depth under a consumer's .claude/framework/
-# tree — under the plugin layout that no longer lands on the project.
-# CLAUDE_PROJECT_DIR (harness-provided) is now the primary source of truth;
-# git/cwd remain fallbacks for a manual, non-hook invocation.
 ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 S="$ROOT/.claude"
-
-fail() { printf 'BOOT VIEW INCOMPLETE (%s) — fall back to full-file reads.\n' "$1" >&2; exit 2; }
-_sha()   { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1" 2>/dev/null; } | awk '{print $1; exit}'; }
-_bytes() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
-_cat()   { tr -d '\r' < "$1"; }   # CRLF-tolerant read to stdout
-
 TASKS="$S/TASKS.md"; STATUS="$S/STATUS.md"; DEC="$S/DECISIONS.md"; PROG="$S/claude-progress.txt"
 
-# ---------------- PROVENANCE ----------------
-printf '## BOOT VIEW — generated %s (stateless; the disk files remain canonical)\n\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-printf '## PROVENANCE\n'
-for f in "$TASKS" "$STATUS" "$DEC" "$PROG"; do
-  [ -f "$f" ] && printf -- '- %s  %sB  sha256:%s\n' "${f#"$ROOT"/}" "$(_bytes "$f")" "$(_sha "$f")"
+fail() { printf 'BOOT VIEW INCOMPLETE (%s) — fall back to full-file reads.\n' "$1" >&2; exit 2; }
+
+# clip <max-bytes> <where-the-rest-is> — whole lines up to the cap (a single
+# over-long line is cut), then a pointer when anything was dropped.
+clip() {
+  LC_ALL=C awk -v max="$1" -v src="$2" '
+    { sub(/\r$/, "") }
+    cut { next }
+    used + length($0) + 1 > max {
+      room = max - used
+      if (room > 80) { s = substr($0, 1, room); sub(/[ \t][^ \t]*$/, "", s); print s " …" }
+      cut = 1; next
+    }
+    { print; used += length($0) + 1 }
+    END { if (cut) print "[cut — rest in " src "]" }'
+}
+
+# uncomment <file> — the file without CRs and without HTML comment blocks (the
+# templates keep example entries in them). Exits 3 when a comment never closes.
+uncomment() {
+  awk '
+    { sub(/\r$/, "") }
+    c { if (/-->/) c = 0; next }
+    /^[ \t]*<!--/ { if (!/-->/) c = 1; next }
+    { print }
+    END { if (c) exit 3 }' "$1"
+}
+
+# section <file> <heading-regex> — body of the first matching `## ` section,
+# minus blank lines and HTML comments.
+section() {
+  uncomment "$1" | awk -v re="$2" '
+    /^## / { if (on) exit; if ($0 ~ re) on = 1; next }
+    on && !/^[ \t]*$/ { print }'
+}
+
+printf '## BOOT VIEW — index only; the files in .claude/ are canonical\n'
+
+for f in "$STATUS" "$DEC"; do
+  [ -f "$f" ] && { uncomment "$f" >/dev/null || printf '\n[%s has an HTML comment that never closes, so entries after it are missing here: read the file]\n' ".claude/${f##*/}"; }
 done
-printf '\n'
 
-# ---------------- TASKS: all non-Done entries (with sections), verbatim ----------------
-if [ -f "$TASKS" ]; then
-  total=$(grep -cE '^#### \[' "$TASKS" 2>/dev/null); total=${total:-0}
-  # Emit: keep every frame line + heading + non-Done entry block; drop Done-section
-  # entry blocks. Block-end stops at the next ENTRY heading (#### [) / ### / ## (so
-  # a ## lane heading is never swallowed — same fix rotate-state.sh needed). A plain
-  # `#### Notes` sub-heading INSIDE an entry is part of that entry, never a boundary —
-  # otherwise a Done entry's sub-section body would leak into the view as frame lines.
-  out=$(_cat "$TASKS" | awk '
-    function isentry(l){ return l ~ /^#### \[/ }
-    function ish3(l){ return l ~ /^### / }
-    function ish2(l){ return l ~ /^## / }
-    { lines[NR]=$0 }
-    END{
-      n=NR; sec=""
-      for(i=1;i<=n;i++){
-        l=lines[i]
-        if(ish2(l)){ sec=""; print l; continue }
-        if(ish3(l)){ sec=l;  print l; continue }
-        if(isentry(l)){
-          j=i+1; while(j<=n && !isentry(lines[j]) && !ish3(lines[j]) && !ish2(lines[j])) j++
-          if(index(sec,"Done")==0){ for(k=i;k<j;k++) print lines[k] }
-          i=j-1; continue
-        }
-        print l
-      }
-    }')
-  sel=$(printf '%s\n' "$out" | grep -cE '^#### \['); sel=${sel:-0}
-  # INDEPENDENT derivation (a heading-only shell scan — shares no code with the awk
-  # emitter above): the expected non-Done entry headings, in order, and the Done count.
-  # The view is then checked against it by IDENTITY, not just by a count that the
-  # emitter's own partition would satisfy by construction.
-  expected=""; exp_n=0; exc=0; hsec=""
-  while IFS= read -r h; do
-    case "$h" in
-      '#### ['*)
-        case "$hsec" in
-          *Done*) exc=$((exc + 1)) ;;
-          *)      expected="$expected$h"$'\n'; exp_n=$((exp_n + 1)) ;;
-        esac ;;
-      '### '*) hsec="$h" ;;
-      '## '*)  hsec="" ;;
-    esac
-  done < <(_cat "$TASKS" | grep -E '^(## |### |#### \[)')
-  [ $((exp_n + exc)) -eq "$total" ] || fail "TASKS count: non-Done $exp_n + Done $exc != total $total"
-  got="$(printf '%s\n' "$out" | grep -E '^#### \[')"$'\n'
-  [ "$sel" -eq "$exp_n" ] || fail "TASKS count: view $sel != expected non-Done $exp_n"
-  [ "$got" = "$expected" ] || [ "$exp_n" -eq 0 ] || fail "TASKS view entry headings differ from the independent non-Done scan"
-  # Duplicate-HEADING check only (a prose body reference like "supersedes
-  # [TASK-071]" is NOT a duplicate — match the heading-scoped form, as doctor Check 6 does).
-  dupe=$(grep -oE '^#### \[(TASK|BUG)-[0-9]+\]' "$TASKS" | grep -oE '\[(TASK|BUG)-[0-9]+\]' | sort | uniq -d | head -1)
-  [ -z "$dupe" ] || fail "duplicate task heading id $dupe"
-  printf '## TASKS (%d non-Done of %d entries; %d Done omitted — see .claude/archive)\n\n' "$sel" "$total" "$exc"
-  printf '%s\n\n' "$out"
-fi
-
-# ---------------- STATUS: current snapshot (whole file) ----------------
 if [ -f "$STATUS" ]; then
-  printf '## STATUS (current, verbatim)\n\n'; _cat "$STATUS"; printf '\n\n'
+  for pair in "WIP|^## .*WIP" "Blockers|^## Blockers" "Next up|^## Next"; do
+    body=$(section "$STATUS" "${pair#*|}")
+    case "$body" in ''|'- None'|'- None.'|'None'|'None.') continue ;; esac
+    printf '\n### STATUS: %s\n' "${pair%%|*}"
+    printf '%s\n' "$body" | clip 500 ".claude/STATUS.md"
+  done
 fi
 
-# ---------------- DECISIONS: the 10 newest (newest-at-top), verbatim ----------------
-if [ -f "$DEC" ]; then
-  total=$(grep -cE '^## (2[0-9]{3}-|DEC-)' "$DEC" 2>/dev/null); total=${total:-0}
-  out=$(_cat "$DEC" | awk '
-    function isentry(l){ return l ~ /^## (2[0-9]{3}-|DEC-)/ }
-    function ish2(l){ return l ~ /^## / }
-    BEGIN{ seen=0 }
-    { lines[NR]=$0 }
-    END{
-      n=NR
-      for(i=1;i<=n;i++){
-        if(isentry(lines[i])){
-          if(seen>=10) break
-          seen++; j=i+1; while(j<=n && !ish2(lines[j])) j++
-          for(k=i;k<j;k++) print lines[k]; i=j-1
-        }
-      }
-    }')
-  printf '## DECISIONS (10 newest of %d, verbatim — older in .claude/archive)\n\n' "$total"
-  printf '%s\n\n' "$out"
-fi
-
-# ---------------- PROGRESS: WIP + rolling summary + recent entries ----------------
 if [ -f "$PROG" ]; then
-  printf '## PROGRESS (head: WIP + rolling summary + recent entries)\n\n'
-  _cat "$PROG" | awk '/^### / { h++; if (h>3) exit } { print }'
-  printf '\n'
+  # The newest entry: the first WIP block or dated/session heading in the file.
+  note=$(awk '
+    { sub(/\r$/, "") }
+    /^##+ / {
+      if (on) exit
+      if ($0 ~ /WIP|20[0-9][0-9]-[0-9][0-9]/) on = 1
+    }
+    on && !/^[ \t]*$/ { print }' "$PROG")
+  [ -n "$note" ] && { printf '\n### Newest progress entry\n'; printf '%s\n' "$note" | clip 800 ".claude/claude-progress.txt"; }
 fi
 
+if [ -f "$TASKS" ]; then
+  board=$(uncomment "$TASKS") || fail "an HTML comment in TASKS.md never closes"
+  dupe=$(printf '%s\n' "$board" | grep -oE '^#### \[(TASK|BUG)-[0-9]+\]' | sort | uniq -d | head -n 1)
+  [ -z "$dupe" ] || fail "duplicate task heading id ${dupe#\#\#\#\# }"
+  # Rows: rank<TAB>section<TAB>heading, then one C row per section count. Rank
+  # puts malformed, active and blocked entries ahead of the Todo queue.
+  rows=$(printf '%s\n' "$board" | awk '
+    /^## /  { sec = "(no section)"; next }
+    /^#+ +\[?(TASK|BUG)-[0-9]/ && !/^#### \[/ {
+      print "0\tMalformed headings (want `#### [TASK-N] Title`)\t" $0; next }
+    /^### / { sec = substr($0, 5); next }
+    /^#### \[/ {
+      if (sec == "") sec = "(no section)"
+      if (!(sec in n)) order[++k] = sec
+      n[sec]++
+      if (sec ~ /^(In Progress|Fixing|Testing)/)              print "1\t" sec "\t" substr($0, 6)
+      else if (sec ~ /^Blocked/)                              print "2\t" sec "\t" substr($0, 6)
+      else if (sec ~ /^(In Review|Ready for|Reported)/)       print "3\t" sec "\t" substr($0, 6)
+      else if (sec ~ /^Todo/ && ++todo <= 5)                  print "4\t" sec "\t" substr($0, 6)
+    }
+    END { for (i = 1; i <= k; i++) print "C\t" order[i] "\t" n[order[i]] }')
+  printf '\n### Tasks — %s\n' "$(printf '%s\n' "$rows" | awk -F'\t' '$1 == "C" { printf "%s%s: %s", s, $2, $3; s = " · " }')"
+  for rank in 0 1 2 3 4; do
+    # A cap per rank, so a long active list cannot push out the blocked one.
+    case "$rank" in 1) cap=600 ;; 2|3) cap=300 ;; *) cap=250 ;; esac
+    printf '%s\n' "$rows" | LC_ALL=C awk -F'\t' -v r="$rank" '
+      $1 == r { if ($2 != last) { print $2 ":"; last = $2 }
+                h = $3; if (length(h) > 120) { h = substr(h, 1, 120); sub(/[ \t][^ \t]*$/, "", h); h = h " …" }
+                print "- " h }' | clip "$cap" ".claude/TASKS.md"
+  done
+fi
+
+if [ -f "$DEC" ]; then
+  titles=$(uncomment "$DEC" | grep -E '^## (2[0-9]{3}-|DEC-)' | head -n 3 | sed 's/^## /- /')
+  [ -n "$titles" ] && { printf '\n### Latest decisions (titles)\n'; printf '%s\n' "$titles" | clip 350 ".claude/DECISIONS.md"; }
+fi
 exit 0

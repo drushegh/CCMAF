@@ -29,8 +29,6 @@ On demand (or cold-start, throttled)
 | [rollup.sh](rollup.sh) | Aggregates `events.jsonl` into `.hook-metrics` JSON. Idempotent, safe to rerun. |
 | [analyse.sh](analyse.sh) | Reads counters, compares to thresholds, writes flag file when findings exist. Throttled; silent when clean. |
 | [report.sh](report.sh) | On-demand human-readable summary. Use this to inspect current state. |
-| [scrape-review-findings.sh](scrape-review-findings.sh) | Parses `.claude/review-findings.md` on session end and emits `review-scraper` telemetry events. Wired into `enforce-state-update.sh` (Stop hook). |
-| [update-metrics.sh](update-metrics.sh) | Refreshes the auto-generated snapshot block in `.claude/framework-metrics.md` (project root). Run on demand or at session end. |
 | [instinct-miner.sh](instinct-miner.sh) | Mines the session transcript for user corrections / confirmed strategies and PROPOSES candidates (`.claude/.instinct-candidates.md`) — never writes state files. Wired into `/wrapup` step 2. |
 | [session-summary.sh](session-summary.sh) | One-line "Session efficacy" telemetry read-back for the current session window (events after the last `cost-tracker` marker). Wired into the `/wrapup` final verdict. Fail-soft, read-only. |
 | [push-state.sh](push-state.sh) | Canonical one-line push state (branch, ahead/behind upstream, uncommitted count) computed from git — never hand-write this as prose in STATUS.md. Wired into the `/wrapup` final verdict. Read-only, no network. |
@@ -84,9 +82,6 @@ AskUserQuestion. Dismiss with `rm .claude/.framework-insight-alert.md`.
 - `.claude/telemetry/` is **gitignored** — raw events and rollups stay
   local to each machine. Event logs may contain file paths, task IDs,
   or command strings you'd rather not commit.
-- `.claude/framework-metrics.md` at project root
-  is **committed** — it's the human-readable rollup, updated every
-  ~10 sessions and shared across the team.
 
 ## Manual operations
 

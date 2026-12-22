@@ -1,9 +1,9 @@
 ---
-description: Advisory Fable consultation - claude-fable-5 with fresh-spawn + transcript verification
+description: Advisory Fable consultation - claude-fable-5-2 with fresh-spawn + transcript verification
 ---
 
 Run an **advisory Fable consultation** — a design / architecture / workflow second opinion
-from a `claude-fable-5` subagent — with guaranteed model integrity (fresh-spawn-only +
+from a `claude-fable-5-2` subagent — with guaranteed model integrity (fresh-spawn-only +
 transcript verification), through the git-ignored shared **`_advisors/`** workbench (the same
 workbench `/advisors:sol`, `/advisors:terra`, `/advisors:luna` use — so the SAME staged brief
 can be run past Fable AND a codex model and their answers compared; `/advisors:consult`
@@ -18,7 +18,7 @@ reviews, and workflow decisions — NOT to write or review production code.
 they want Fable's take on before proceeding.
 
 ## Config
-- `FABLE_MODEL` = `claude-fable-5` — the required model id (matches `[advisors.fable]` in
+- `FABLE_MODEL` = `claude-fable-5-2` — the required model id (matches `[advisors.fable]` in
   `advisors.toml` — project `.claude/` override, else `~/.claude/`). A config value, not a literal to hardcode in logic; `verify-turn.sh`
   honours it via the env. Fable is the `provider=claude-agent` advisor — **server-attested**
   (`verify-turn.sh` reads the model the API returned), the strong end of the attestation scale.
@@ -41,15 +41,15 @@ topic mid-conversation.
 Spawn a FRESH throwaway agent with `model: fable` and a trivial prompt carrying a nonce
 (e.g. `Reply with exactly: READY <nonce>`), telling it to write
 `_advisors/_probe/turns/001-fable.md`. Then verify:
-`FABLE_MODEL=claude-fable-5 bash _advisors/verify-turn.sh _probe <nonce> _advisors/_probe/turns/001-fable.md`.
+`FABLE_MODEL=claude-fable-5-2 bash _advisors/verify-turn.sh _probe <nonce> _advisors/_probe/turns/001-fable.md`.
 - **PASS** → Fable is available; continue.
-- **FAIL** (spawn error, or the transcript shows Opus / anything ≠ `claude-fable-5`) → STOP
+- **FAIL** (spawn error, or the transcript shows Opus / anything ≠ `claude-fable-5-2`) → STOP
   and tell the user plainly that Fable is unavailable right now. Offer two explicit
   choices: (a) proceed on **Opus, clearly disclosed** as "NOT Fable — Opus standing in", or
   (b) abort. NEVER present Opus output as Fable's, and never downgrade silently.
 
 ## Step 2 — Stage
-Pick a short kebab `<topic>` slug from `$ARGUMENTS`. Write the question + all needed context
+Pick a short kebab `<topic>` slug from the request. Write the question + all needed context
 into `_advisors/<topic>/conversation.md`. If continuing a prior consultation, include the
 earlier turns — the fresh agent has no memory of them.
 
@@ -69,7 +69,7 @@ Spawn a FRESH Fable agent (`model: fable`) with a prompt that:
 Do NOT resume a prior Fable agent — resuming drops the model to Opus. Every turn is a new spawn.
 
 ## Step 4 — Verify + promote  ⟵ the Fable "driver" (by-reference from /advisors:consult)
-Run `FABLE_MODEL=claude-fable-5 bash _advisors/verify-turn.sh <topic> <NONCE> _advisors/<topic>/turns/<NNN>-fable.md`.
+Run `FABLE_MODEL=claude-fable-5-2 bash _advisors/verify-turn.sh <topic> <NONCE> _advisors/<topic>/turns/<NNN>-fable.md`.
 - **PASS** → append the response into `_advisors/<topic>/conversation.md` (promote) and relay
   Fable's take to the user. If a hard capability claim ("tool X can't do Y") gates the design,
   test it with one cheap probe before designing around it — advisors assert from priors.
@@ -79,8 +79,3 @@ Run `FABLE_MODEL=claude-fable-5 bash _advisors/verify-turn.sh <topic> <NONCE> _a
 ## Step 5 — Continue or close
 For another turn, repeat Steps 3–4 with a NEW spawn + NEW nonce (continuity lives in
 `conversation.md`). When done, the workbench stays (git-ignored) for the next `/fable`.
-
-## Guards recap
-1. **Fresh-spawn-only** (resume → silent Opus). 2. **`FABLE_MODEL` is config, not a
-hardcoded literal.** 3. **Advisory / design-only** — never in the build/review loop, never
-edits code or state.

@@ -88,7 +88,7 @@ absence just means "not created yet".
 2. State files from templates, replacing `{{date}}`/`{{agent}}`/`{{project-name}}`
    placeholders: `TASKS.md`, `STATUS.md`, `DECISIONS.md`, `ECOSYSTEM.md`,
    `GOTCHAS.md`, `FRAMEWORK-SUGGESTIONS.md`, `claude-progress.txt`,
-   `framework-metrics.md`, `review-findings.md`, `test-findings.md` →
+   `review-findings.md`, `test-findings.md` →
    `.claude/`. `{{agent}}` = the invoking agent's name (`orchestrator` when
    unnamed). Angle-bracket tokens such as `<date>`/`<agent>` inside template
    comment blocks are LITERAL examples for future entries — only `{{…}}`

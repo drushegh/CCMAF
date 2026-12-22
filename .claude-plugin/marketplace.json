@@ -32,7 +32,7 @@
     {
       "name": "devhooks",
       "source": "./plugins/devhooks",
-      "description": "Stack-aware dev QoL hooks for any repo: format-on-edit, lint-on-edit, dependency verification, noisy-test-output filtering."
+      "description": "Stack-aware dev QoL hooks for any repo: format-on-edit, lint-on-edit, dependency verification."
     },
     {
       "name": "console",

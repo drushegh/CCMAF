@@ -5,8 +5,7 @@
 # Parallel build waves share ONE working tree. A worker's `git stash` once
 # wiped three agents' uncommitted work; `git add -A` swept sibling workers'
 # files into the wrong commit. While MORE THAN ONE /ccmaf:build dispatch
-# marker is armed (.claude/telemetry/.task-dispatch.<ID>, the same markers
-# the core task-budget-counter reads), this hook denies the tree-sweeping
+# marker is armed (.claude/telemetry/.task-dispatch.<ID>), this hook denies the tree-sweeping
 # git commands — a SUBSET of the shared-tree rules in behavioral-principles §8
 # (the doctrine is the full list; this screens the commonest sweeps):
 #   git stash (except `stash list` / `stash show`), git checkout with a `--`
@@ -19,8 +18,8 @@
 #
 # Opt-in: CCMAF_WAVE_GUARD=1 in the environment (e.g. the project's
 # .claude/settings.json "env" block). Unset/other -> silent no-op, stdin
-# unread. Markers older than 2 days are orphans (the core counter sweeps
-# them) and are not counted. Heuristic defence in depth, not a security
+# unread. Markers older than 2 days are orphans (the core plugin's session-start hook
+# sweeps them) and are not counted. Heuristic defence in depth, not a security
 # boundary: it screens each `;`/`&&`/`||`/`|`/newline segment that starts
 # with `git`, so a git command hidden inside `bash -c` or a script runs.
 # Heredoc bodies (`<<EOF` ... `EOF`, e.g. a commit message fed on stdin) are
@@ -63,7 +62,15 @@ stripped=$(printf '%s\n' "$cmd" | awk '
   }' 2>/dev/null) && cmd=$stripped
 
 # One segment per line; normalise `git <global opts> sub` to `git sub`.
-segments=$(printf '%s\n' "$cmd" | tr ';&|' '\n' \
+# Quoted text goes first: a commit message may contain `;` followed by a git command.
+# One left-to-right pass over the whole command (newlines held as \001), so an
+# apostrophe inside double quotes or a comment cannot pair up with a later one and
+# hide what lies between. A quoted `.` pathspec is unquoted first: still a sweep.
+nl=$(printf '\001')
+segments=$(printf '%s\n' "$cmd" | tr '\n' '\001' \
+  | sed -E "s/([[:space:]])(\"\\.\"|'\\.')/\\1./g; s/\\\\[\"'\\\\]|\"([^\"\\\\]|\\\\.)*\"|'[^']*'|(^|[[:space:]$nl])#[^$nl]*/ Q/g" \
+  | tr '\001' '\n' \
+  | tr ';&|' '\n' \
   | sed -E 's/^[[:space:]]+//; s/^\(+//' \
   | sed -E 's/^git(\.exe)?(([[:space:]]+(-C|-c)[[:space:]]+[^[:space:]]+)|([[:space:]]+--[A-Za-z-]+(=[^[:space:]]*)?))*[[:space:]]+/git /')
 

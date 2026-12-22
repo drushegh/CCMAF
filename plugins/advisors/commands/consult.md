@@ -9,9 +9,12 @@ by hand, which restages and drifts; bare names — `/sol`, `/fable`, … — res
 bundled CCMAF commands are installed). Then it verifies each seat and compiles an **extractive
 divergence map**.
 
+The plugin root is `${CLAUDE_PLUGIN_ROOT}`: substitute that path wherever a runbook you open
+shows the variable.
+
 `$ARGUMENTS` = `<advisors> <task>` where `<advisors>` is a comma-list (`sol,terra,fable`) or
 `all`. Advisors are the rows in `advisors.toml` (project `.claude/` override, else `~/.claude/`) (`fable`=Claude/server-attested;
-`sol`/`terra`/`luna`=codex/client-attested). If `$ARGUMENTS` lacks a task, ask for it.
+`sol`/`terra`/`luna`=codex/client-attested). If the request lacks a task, ask for it.
 
 Read `${CLAUDE_PLUGIN_ROOT}/scripts/PROTOCOL.md` "Comparative consultation" for the report template,
 the attestation footnote, and the fail-handling contract — this runbook implements it.
@@ -54,7 +57,7 @@ Launch them all, then wait for every seat to finish.
 ## Step 5 — Verify EVERY seat BEFORE reading ANY content (fail-closed)
 For each seat, in isolation:
 - codex → `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-sol.sh" <advisor> <topic> <nonce>`.
-- fable → `FABLE_MODEL=claude-fable-5 bash _advisors/verify-turn.sh <topic> <nonce> _advisors/<topic>/turns/<NNN>-fable.md`.
+- fable → `FABLE_MODEL=claude-fable-5-2 bash _advisors/verify-turn.sh <topic> <nonce> _advisors/<topic>/turns/<NNN>-fable.md`.
 
 Classify each:
 - **PASS** → a trusted seat.
@@ -84,11 +87,5 @@ never blend it into the panel). Paste the attestation footnote verbatim. List ab
 seats loudly, and name the backfill command (`/advisors:sol`, `/advisors:fable`, … on the same
 topic writes the next round). Relay the map to the user with the raw-turn paths.
 
-## Guards recap
-1. **Stage once** (input constancy — the reason `/consult` exists). 2. **Verify-before-read +
-quarantine** — never present unverified content. 3. **Degrade loudly**, never fail the whole panel
-for one bad seat. 4. **Extractive, not synthetic** — preserve disagreement; attest identity, not
-argument weight. 5. **Fresh spawn/run per seat**, never resume. 6. Single-advisor
-`/advisors:sol`/`/advisors:fable`/… remain the fast path for one advisor. 7. **Verify hard capability
-claims empirically** — a seat's "X can't do Y" that gates the design gets one cheap probe before
-anyone designs around it.
+Before anyone designs around a seat's claim that a tool cannot do something, test the claim
+with one cheap probe: advisors answer from memory and can be confidently wrong.

@@ -32,9 +32,7 @@ Then:
      `/healthcheck` Part 3 triggers — see that command if you're running
      inside a healthcheck pass rather than standalone).
 
-2. Do the pre-task context check. If projected >= 90%, ask the user.
-
-3. **Gather the delta (scoped mode only).** Before delegating, resolve what
+2. **Gather the delta (scoped mode only).** Before delegating, resolve what
    changed:
    `.claude/telemetry/` is gitignored, so the watermark file has no git
    history of its own — resolve the watermark commit from the file's
@@ -57,7 +55,7 @@ Then:
    Pass the resulting file list to the subagent — do not make it re-derive
    the delta itself.
 
-4. Delegate to the **`ccmaf:reconciler`** subagent (fall back to the bare
+3. Delegate to the **`ccmaf:reconciler`** subagent (fall back to the bare
    `reconciler` name if the namespaced type does not resolve) using the Task tool:
 
    **Advisory:**
@@ -75,7 +73,7 @@ Then:
 
    **Scoped (default):**
    > "Reconcile in `scoped` mode. Delta: [the file list or ref range from
-   > step 3]. Compare against the existing inventory (rest of the reachable
+   > step 2]. Compare against the existing inventory (rest of the reachable
    > codebase) for: semantic duplicates, cross-module/cross-agent seam
    > mismatches, contract drift against ECOSYSTEM.md and architecture.md,
    > convention drift. Deterministic tools first — spend judgment only on
@@ -95,7 +93,7 @@ Then:
    > Mark anything you couldn't verify inline: [GAP] / [ASSUMED] / [INFERRED].
    > RETURN: ~350 words per your Return Format section."
 
-5. **POST-DELEGATION VERIFICATION** (mandatory — subagents may not update
+4. **POST-DELEGATION VERIFICATION** (mandatory — subagents may not update
    state files reliably):
    a. **Watermark check (scoped/full only):** confirm
       `.claude/telemetry/.last-reconcile` now holds an ISO timestamp at or
@@ -119,7 +117,7 @@ Then:
       `/review` step 5 does for reviewer findings — a horizontal-audit
       false positive is exactly as costly as a vertical-review one.
 
-6. Report to the user: mode, scope, verdict, finding counts by severity,
+5. Report to the user: mode, scope, verdict, finding counts by severity,
    JSON path (if written), and any [GAP]/[ASSUMED]/[INFERRED] markers.
 
 ## When to run
@@ -129,7 +127,7 @@ Then:
 - **scoped** — two triggers only, neither automatic inside `/review` or
   `/test`: (a) after a multi-builder wave in `/build` completes (the
   wave-merge invocation passes each builder's own file manifest directly
-  rather than going through the watermark diff in step 3 — this is the
+  rather than going through the watermark diff in step 2 — this is the
   old seam-checker slot); (b) a human or the orchestrator runs
   `/reconcile` directly, typically nudged by doctor Check 14 (the
   reconcile-due nag) once enough tasks have entered Done since the last

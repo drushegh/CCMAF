@@ -89,11 +89,12 @@ row="$(mine_window_counts || true)"
 IFS=$'\t' read -r total g_allow g_block d_fires d_trig s_block \
   f_ran f_skip l_ran l_skip deps prev_tools <<<"$row"
 
-drift_part="drift-guard ${d_fires} fire(s)"
-[ "$d_trig" != "-" ] && drift_part="drift-guard ${d_fires} fire(s) (${d_trig})"
+# The drift guard is retired; its count shows only for windows that predate that.
+drift_part=""
+[ "$d_trig" != "-" ] && drift_part="drift-guard ${d_fires} fire(s) (${d_trig}) | "
 
 prev_part="prev session ${prev_tools} tool calls"
 [ "$prev_tools" = "-" ] && prev_part="prev session cost n/a (no marker)"
 
-echo "Session efficacy: ${total} hook events this window | bash-guard ${g_allow} allowed / ${g_block} blocked | ${drift_part} | stop-hook ${s_block} block(s) | format ${f_ran} ran / ${f_skip} skipped | lint ${l_ran} ran / ${l_skip} skipped | verify-deps ${deps} check(s) | ${prev_part}"
+echo "Session efficacy: ${total} hook events this window | bash-guard ${g_allow} allowed / ${g_block} blocked | ${drift_part}stop-hook ${s_block} block(s) | format ${f_ran} ran / ${f_skip} skipped | lint ${l_ran} ran / ${l_skip} skipped | verify-deps ${deps} check(s) | ${prev_part}"
 exit 0

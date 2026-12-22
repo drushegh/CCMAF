@@ -20,16 +20,6 @@
           }
         ]
       }
-    ],
-    "PostToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/budget-counter.sh\""
-          }
-        ]
-      }
     ]
   }
 }

@@ -71,6 +71,11 @@ if ! bash "$CODEX_PREFLIGHT" > "$run_dir/preflight.txt" 2>&1; then
   cat "$run_dir/preflight.txt"
   status "UNAVAILABLE preflight FAILED — see $run_dir/preflight.txt (codex not ready)"; exit 3
 fi
+# verify-sol.sh refuses a blank version pin, so a consult started without one is always wasted.
+if [[ -z "$(registry_get providers.codex version_pin)" ]]; then
+  pin_now="$(sed -nE 's/.*[^0-9.]([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' "$run_dir/preflight.txt" | head -n 1 || true)"
+  status "UNAVAILABLE no codex version pin — set version_pin = \"${pin_now:-<output of codex --version>}\" under [providers.codex] in $(advisors_registry_path), then retry"; exit 3
+fi
 # Resolve the binary EXACTLY as the preflight just did: CODEX_BIN → PATH → the ~/.codex cache
 # copy (the preflight passes, with a WARN, on the cache copy alone — so must we).
 CODEX="${CODEX_BIN:-}"
@@ -101,6 +106,9 @@ esac
 # ── Empty world: ephemeral CODEX_HOME + empty cwd, OUTSIDE the repo tree ─────────────────
 # The home holds a copy of the OAuth token, so it must never sit where git (or a sync tool)
 # could pick it up: a private mktemp dir, scrubbed on EXIT and on INT/TERM/HUP.
+# A run killed outright skips its trap and leaves its token copy behind: clear old leftovers.
+find "${TMPDIR:-/tmp}" -maxdepth 1 -type d -name 'codex-run.??????' -mmin +1440 \
+  -exec rm -rf {} + 2>/dev/null || true
 eph_root="$(mktemp -d "${TMPDIR:-/tmp}/codex-run.XXXXXX")"
 chmod 700 "$eph_root" 2>/dev/null || true
 _scrub() { rm -rf "$eph_root"; }
@@ -139,7 +147,7 @@ prompt+=$'\n'"$(cat "$conversation")"
 : > "$run_dir/last.txt"
 rm -f "$run_dir/session.jsonl"
 rc=0
-printf '%s' "$prompt" | "$TIMEOUT_BIN" "${timeout_min}m" env CODEX_HOME="$home" "$CODEX" exec \
+printf '%s' "$prompt" | "$TIMEOUT_BIN" -k 30 "${timeout_min}m" env CODEX_HOME="$home" "$CODEX" exec \
   -m "$model" \
   -c "model_reasoning_effort=$effort" \
   ${win_sandbox[@]+"${win_sandbox[@]}"} \
@@ -157,8 +165,8 @@ if [[ -n "$sess" && -f "$sess" ]]; then
 fi
 
 # ── Classify outcome ─────────────────────────────────────────────────────────────────────
-if [[ "$rc" -eq 124 ]]; then
-  status "TIMEOUT after ${timeout_min}m (rc=124) — killed; do not trust partial output"
+if [[ "$rc" -eq 124 || "$rc" -eq 137 ]]; then   # 137 = ignored TERM, killed by -k
+  status "TIMEOUT after ${timeout_min}m (rc=$rc) — killed; do not trust partial output"
   exit 4
 elif [[ "$rc" -ne 0 ]]; then
   status "ERROR codex exec rc=$rc — see $run_dir/err.txt / events.jsonl"

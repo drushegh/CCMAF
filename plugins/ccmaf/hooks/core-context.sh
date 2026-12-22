@@ -25,13 +25,13 @@ if ! command -v core_active >/dev/null 2>&1; then
 fi
 core_active || exit 0
 
-# Source filter (kernel pattern): `resume` keeps the prior context, which
+# Source filter (kernel pattern): `resume` and `fork` keep the prior context, which
 # already contains this digest — re-emitting would duplicate it.
 src=""
 if [ ! -t 0 ]; then
   src=$(head -c 4096 2>/dev/null | sed -n 's/.*"source"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
 fi
-[ "$src" = "resume" ] && exit 0
+case "$src" in resume|fork) exit 0 ;; esac
 
 root="${CLAUDE_PROJECT_DIR:-.}"
 
@@ -91,7 +91,7 @@ if [ -f "$_halt" ]; then
   fi
 fi
 
-budget=8000
+budget=9000   # bytes; the harness stops inlining at about 10,000 characters
 dsize=$(wc -c < "$digest_f" 2>/dev/null || echo 0)
 csize=$(wc -c < "$chain_f" 2>/dev/null || echo 0)
 

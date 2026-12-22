@@ -83,7 +83,7 @@ disturbing the append-mostly ones.
 
 ## How this composes with the Session Lifecycle
 
-The pattern plugs into the four named moments in the session digest's "Session lifecycle"
+The pattern plugs into the four named moments in the session lifecycle
 without adding a fifth:
 
 - **Checkpoint** — `/pre-compact` is a deliberate Checkpoint. When the project uses this
@@ -94,8 +94,8 @@ without adding a fifth:
   what a Checkpoint just wrote, so they're the freshest committed record of in-flight work —
   read them before falling back to the broader state-file reconcile.
 - **Handoff** (`/wrapup`) and **Rehydrate** (cold start) don't change: a cold start already
-  loads the boot view (the non-Done `TASKS.md` entries, current `STATUS.md`, the 10 newest
-  `DECISIONS.md` entries, and the `claude-progress.txt` head) after the session digest, and an
+  loads the boot view (an index: open task headings, the newest `claude-progress.txt` entry,
+  `STATUS.md` blockers and next steps) after the session digest, and an
   empty window has nothing to reconcile against. The boot set earns its keep
   specifically on the SUMMARY-in-window case — mid-session compaction — where something
   competes with disk and reading the smallest reliable set first matters.

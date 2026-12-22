@@ -82,6 +82,7 @@ registry_get() {
     /^[[:space:]]*\[/ {
       line = $0
       sub(/^[[:space:]]*\[[[:space:]]*/, "", line)
+      sub(/[[:space:]]*#.*$/, "", line)   # a comment after the header
       sub(/[[:space:]]*\][[:space:]]*$/, "", line)
       in_section = (line == section)
       next
@@ -153,6 +154,7 @@ registry_modes() {
     /^[[:space:]]*\[[[:space:]]*modes\./ {
       line = $0
       sub(/^[[:space:]]*\[[[:space:]]*modes\./, "", line)
+      sub(/[[:space:]]*#.*$/, "", line)   # a comment after the header
       sub(/[[:space:]]*\][[:space:]]*$/, "", line)
       print line
     }
@@ -197,6 +199,7 @@ registry_advisors() {
     /^[[:space:]]*\[[[:space:]]*advisors\./ {
       line = $0
       sub(/^[[:space:]]*\[[[:space:]]*advisors\./, "", line)
+      sub(/[[:space:]]*#.*$/, "", line)   # a comment after the header
       sub(/[[:space:]]*\][[:space:]]*$/, "", line)
       print line
     }

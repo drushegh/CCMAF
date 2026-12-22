@@ -131,7 +131,7 @@ add an allowlist mechanism.
 
 ### Gate 2: Broad exception handling
 
-**Why it now flags.** Reviewer §5b now CRITICALs any `except:`,
+**Why it now flags.** The reviewer now flags any `except:`,
 `except Exception:`, `catch (Exception)`, or empty-catch block on
 newly-introduced changes. This is one of the top three real-world
 AI-introduced defect classes (research: Claude ArchiveBox case of
@@ -248,7 +248,7 @@ to a known-flaky list in your test config.
 
 ### Gate 4: Missing Assumptions in commit bodies
 
-**Why it now flags.** Developer agent now requires an `Assumptions:`
+**Why it now flags.** The build workflow asks for an `Assumptions:`
 section in non-trivial commit bodies (version pins, inferred files,
 env conditions, external API contracts). Commits before this rule
 existed don't have it. Most are fine retrospectively — only commits
@@ -288,7 +288,7 @@ historical commits unless the misalignment is causing real problems.
 
 ### Gate 5: Newly-introduced code smells
 
-**Why it now flags.** Reviewer's "Code Smells" section now treats
+**Why it now flags.** The reviewer now treats
 newly-introduced smells as CRITICAL (was: WARNING). Research: 89.3%
 of AI-introduced issues in one 6k-repo study were smells. Existing
 smells (introduced before this gate) are still smells — but the new

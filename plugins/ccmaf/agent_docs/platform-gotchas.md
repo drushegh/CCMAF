@@ -37,10 +37,9 @@ log it.
   message sent mid-run can reach running subagents, and many will drop their
   task to follow it. Put a line in every brief: messages unrelated to your
   task are for the orchestrator; ignore them. Verify outcomes afterwards.
-- **Subagent tool calls don't reach PostToolUse hooks in some harness modes.**
-  Headless runs deliver them; the interactive desktop does not. Meter
-  dispatches by the Agent result's tool-use count, and never promise a worker
-  that a hook will nag it (workers then report nags they never got).
+- **Hook feedback inside subagents varies by harness version.** It was absent
+  on the interactive desktop in August 2026 and present in December 2026. Judge a
+  dispatch by the Agent result's tool-use count, not by a hook's nag.
 - **Bash tool cwd silently resets to the repo root.** Gates then fail with
   spurious errors (`document is not defined`, "no files matching", the wrong
   `tsc`). Prefix every package-scoped command with `cd <pkg> && …`.

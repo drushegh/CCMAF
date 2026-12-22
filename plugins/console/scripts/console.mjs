@@ -69,7 +69,8 @@ function resolveRepoRoot() {
 }
 const REPO_ROOT = resolveRepoRoot();
 
-const VERB = (process.argv[2] || "start").toLowerCase();
+// `--root <path>` with no verb means start.
+const VERB = (process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "start").toLowerCase();
 const log = (m) => console.error(`console.mjs: ${m}`); // stderr so stdout stays URL-only
 const die = (m) => {
   console.error(`console.mjs: ${m}`);

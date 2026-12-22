@@ -23,41 +23,13 @@
         ]
       }
     ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash -c 'cd \"$CLAUDE_PROJECT_DIR\" && bash \"${CLAUDE_PLUGIN_ROOT}/hooks/framework-drift-guard.sh\"'"
-          },
-          {
-            "type": "command",
-            "command": "bash -c 'cd \"$CLAUDE_PROJECT_DIR\" && bash \"${CLAUDE_PLUGIN_ROOT}/hooks/checkpoint-watermark.sh\"'"
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": ".*",
         "hooks": [
           {
             "type": "command",
-            "command": "bash -c 'cd \"$CLAUDE_PROJECT_DIR\" && bash \"${CLAUDE_PLUGIN_ROOT}/hooks/unattended-guard.sh\"'"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash -c 'cd \"$CLAUDE_PROJECT_DIR\" && bash \"${CLAUDE_PLUGIN_ROOT}/hooks/checkpoint-watermark.sh\"'"
-          },
-          {
-            "type": "command",
-            "command": "bash -c 'cd \"$CLAUDE_PROJECT_DIR\" && bash \"${CLAUDE_PLUGIN_ROOT}/hooks/task-budget-counter.sh\"'"
+            "command": "bash -c '[ \"$CLAUDE_UNATTENDED\" = \"1\" ] || exit 0; cd \"$CLAUDE_PROJECT_DIR\" && bash \"${CLAUDE_PLUGIN_ROOT}/hooks/unattended-guard.sh\"'"
           }
         ]
       }

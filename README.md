@@ -8,6 +8,10 @@
 > **v2.0** — the framework now ships as Claude Code **plugins** from this repo's own
 > marketplace. New projects install once and run `/ccmaf:init`; existing v1 projects get a
 > one-shot, one-commit [migration](MIGRATING.md). The v1 copy-in line keeps working.
+>
+> **Core 2.1 (December 2026)** — fewer hooks, a shorter start-up index, a quick path for small
+> tasks and much shorter agent prompts. Update with `claude plugin update ccmaf@ccmaf` (and
+> `ccmaf-kernel@ccmaf`), then restart Claude Code.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![npm: ccmaf-console](https://img.shields.io/npm/v/ccmaf-console?label=ccmaf-console)](https://www.npmjs.com/package/ccmaf-console)
@@ -71,12 +75,12 @@ plugin below installable.
 
 | Plugin | What it carries | Standing |
 |---|---|---|
-| **`ccmaf-kernel`** | the safety floor: destructive-command guard, tool-call budget, receipt discipline — useful in ANY repo, scaffold or not | install first, required by core |
-| **`ccmaf`** (core) | the framework itself: role agents, board/lifecycle commands, `/ccmaf:init` scaffolding, doctor, per-task budgets, the unattended profile | the main event |
+| **`ccmaf-kernel`** | the safety floor: destructive-command guard, shared-tree guard for parallel agents, short dispatch rules — useful in ANY repo, scaffold or not | install first, required by core |
+| **`ccmaf`** (core) | the framework itself: role agents, board/lifecycle commands, `/ccmaf:init` scaffolding, doctor, the unattended profile | the main event |
 | **`advisors`** | `/fable` `/sol` `/terra` `/luna` `/consult` `/crossbench` `/mode` — multi-model second opinions with fail-closed attestation | optional |
 | **`council`** | the internal five-persona panel + chairman | optional |
 | **`media`** | `/image` — labeled diagrams and art via codex gpt-image, zero metered spend | optional |
-| **`devhooks`** | format-on-edit, lint-on-edit, dependency verification, test-output filtering | optional |
+| **`devhooks`** | format-on-edit, lint-on-edit, dependency verification | optional |
 | **`console`** | the Claude-side bridge to the Project Console | optional |
 
 Two companions live outside the plugins: the **Project Console** (a localhost cockpit over
@@ -99,7 +103,7 @@ claude plugin marketplace add drushegh/CCMAF
 claude plugin install ccmaf-kernel@ccmaf --scope user   # the safety floor — required first
 claude plugin install ccmaf@ccmaf --scope user          # the core framework
 # optional siblings — user-scope, inert until used; take the lot or delete any line
-claude plugin install devhooks@ccmaf --scope user       # format/lint/test-QoL hooks (recommended)
+claude plugin install devhooks@ccmaf --scope user       # format, lint and dependency-check hooks
 claude plugin install advisors@ccmaf --scope user       # cross-model advisor workbench (needs the codex CLI)
 claude plugin install council@ccmaf --scope user        # /council five-advisor deliberations
 claude plugin install media@ccmaf --scope user          # /image generation (needs the codex CLI)
@@ -204,12 +208,18 @@ digest of standing rules and a check table — the [**doctor**](#the-immune-syst
 validated the wiring (hooks live, contract anchors intact, board grammar clean), the plugin-update
 reminder has fired if a check is due (a periodic nudge to run `claude plugin update` — it
 cannot see what version is available), and the opt-in surfaces have had their say — and
-a `git pull` picks up whatever a previous session pushed, possibly from another machine. Then the session reads its memory off disk:
-[contracts](#contracts-that-dont-drift), the last ten decisions, the
-[**task board**](#the-two-lane-board), the status file, the rolling progress log. Nothing is
-reconstructed from chat history, because none of it lives there.
+a `git pull` picks up whatever a previous session pushed, possibly from another machine. The
+session also gets a short index of its memory on disk: open tasks on the
+[**task board**](#the-two-lane-board), work in progress, blockers, next steps and the latest
+decision titles. It opens the full files, [contracts](#contracts-that-dont-drift) included, when
+the work needs them. Nothing is reconstructed from chat history, because none of it lives there.
 
-The session picks the highest-priority unblocked task and you say
+**The process scales with the request.** A question gets an answer. A small, clear change gets
+done in one session, tested, and handed to one independent reviewer. Only larger work, or
+anything touching auth, money, migrations, untrusted input or a contract, goes through the full
+role loop below.
+
+For planned work, you ask it to continue from the board and say
 [**`/build`**](#the-verbs-slash-commands). The [**architect**](#nine-roles-separation-enforced)
 confirms the contract. The **developer** implements — and never reviews its own work.
 **`/review`** hands the diff to the **reviewer**, and a **verifier** with a fresh context
@@ -217,9 +227,8 @@ checks the findings before they move the board. **`/test`** validates the result
 contract and emits a [**verify seed**](#verify-the-human-gate) — a small JSON file listing the
 feature's use-cases, waiting for a human verdict.
 
-An hour in, the context window is filling. The `checkpoint-watermark`
-[hook](#hooks-discipline-without-goodwill) nudges; you flush the working set to a `## WIP`
-block in the progress file. When an auto-compaction later rewrites the window into a summary,
+On long work, the session flushes its working set to a `## WIP` block in the progress file at
+natural breakpoints. When an auto-compaction later rewrites the window into a summary,
 that summary is treated as suspect: the session
 [**reconciles**](#session-lifecycle-four-named-moments) — files are canonical for committed
 facts, the summary only speaks for uncheckpointed in-flight work.
@@ -284,19 +293,20 @@ that carries each.
 ### State files: the project's memory on disk
 
 Seven files under `.claude/` are the project's memory. Each has one job, and the framework is
-explicit about which updates are enforced and which are convention: the Stop hook will not let
-a session end without updating the board, the status file, and the progress log. The decision
-log and the contracts file are convention — no hook can judge whether a decision was made —
-and the framework says so instead of pretending otherwise.
+explicit about which updates are enforced and which are convention: on v2 the Stop hook asks once,
+if work was done, for `STATUS.md` to be updated, because that is the handoff the next session
+reads first. Everything else is convention — no hook can judge whether a decision was made —
+and the framework says so instead of pretending otherwise. (The v1 line also enforces the board
+and the progress log.)
 
 <img src=".github/assets/v2/img4.webp" alt="Seven state files as labeled nodes with one-phrase jobs; three carry padlocks marking Stop-hook enforcement, the others are marked convention" width="100%" />
-*Three of the seven files are enforced by a hook; the framework is honest that the other four rely on discipline.*
+*The seven files and their jobs. The three padlocks show v1 enforcement; v2 enforces `STATUS.md` only.*
 
 | File | Job | Written | Enforced by |
 |---|---|---|---|
-| `TASKS.md` | the board — two lanes, full lifecycle | on every status change | Stop hook |
-| `STATUS.md` | who is doing what right now | session start and end | Stop hook |
-| `claude-progress.txt` | rolling summary + recent sessions in detail | session end; `## WIP` checkpoints mid-run | Stop hook |
+| `TASKS.md` | the board — two lanes, full lifecycle | on every status change | convention (v1: Stop hook) |
+| `STATUS.md` | who is doing what right now | at a stopping point | Stop hook |
+| `claude-progress.txt` | rolling summary + recent sessions in detail | `/wrapup`; `## WIP` checkpoints mid-run | convention (v1: Stop hook) |
 | `DECISIONS.md` | decisions with rationale, newest first | when a decision is made | convention |
 | `ECOSYSTEM.md` | contracts — prose plus anchored machine-readable blocks | before the change that needs them | convention |
 | `GOTCHAS.md` | pitfalls, by area | when one is hit | convention |
@@ -372,7 +382,7 @@ exists, so you reconcile — trusting neither side blindly.
 
 | Moment | Trigger | Action | The rule |
 |---|---|---|---|
-| **Checkpoint** | mid-run, window filling | flush the working set to `## WIP` | flush before the window does it for you |
+| **Checkpoint** | mid-run, at a natural breakpoint | flush the working set to `## WIP` | flush before the window does it for you |
 | **Handoff** | session end — `/wrapup` | externalise, commit, **push** | no push, no handoff |
 | **Rehydrate** | cold start, empty window | rebuild entirely from disk | empty window: disk is canonical |
 | **Re-anchor** | after a compaction, summary window | re-read files, `git diff`, reconcile | trust files over the summary for committed facts |
@@ -573,7 +583,9 @@ and it is strictly advisory — an advisor never touches code or state.
 `/mode` in your clone is always the live answer.*
 
 **Watcher mode** (`/mode watcher-low|medium|high`) goes one step further: an open model
-augments the reviewer and verifier seats as a different-provider cross-check.
+augments the reviewer and verifier seats as a different-provider cross-check. It sends the diff to
+that provider, so it runs only after you confirm the training opt-out, leaves environment, key and
+lock files out, and refuses a diff that looks like it holds a credential or is over 200 KB.
 
 **It augments, never replaces — the Claude verdict still governs the board.**
 
@@ -593,11 +605,11 @@ All of this is bring-your-own-model and opt-in. The entire core workflow runs wi
 ### Hooks: discipline without goodwill
 
 Everything above describes discipline; hooks are what make it not depend on anyone's mood.
-They fire on session events — start, prompt, before and after each tool call, before
-compaction, at stop — and the Stop hook is the reason a session cannot end with a stale board.
-On v2 the hooks arrive with the plugins — the kernel carries the guard and its budget counter,
-the core carries the discipline tier (plus the guard's health monitor), `devhooks` and `console` carry their own — and none of them are
-files in your repo. They still run under a profile: `minimal` keeps only the safety tier,
+On v2 the core and kernel hooks fire at session start, before a shell command, around
+compaction and at stop. None of them runs when you send a message, after a tool call, or before
+an attended file read or edit, because every hook on those paths makes you wait. The kernel
+carries the guard, the core carries the discipline tier (plus the guard's health monitor),
+`devhooks` and `console` carry their own, and none of them are files in your repo. They still run under a profile: `minimal` keeps only the safety tier,
 `standard` runs everything shipped (the default), `strict` reserves room for opt-in extras.
 Most hooks can be disabled by ID (`CLAUDE_DISABLED_HOOKS`); an explicit disable always wins.
 A few have no ID and run whenever their plugin is installed — see the table below.
@@ -626,7 +638,7 @@ monitor, `guard-interpreter-check`, ships in the core): one guard copy per
 machine, screening every Bash call in every repo, scaffolded or not.
 
 <img src=".github/assets/v2/img12.webp" alt="Event-column timeline showing which hooks fire at which session events, with safety-tier hooks highlighted in red" width="100%" />
-*Enforcement is positional — each hook guards one moment in the session, and the Stop column is why a session cannot end with a stale board.*
+*Enforcement is positional — each hook guards one moment in the session. The diagram shows the v1 set; v2 has dropped the per-message and per-tool-call columns.*
 
 <details>
 <summary>Every shipped hook</summary>
@@ -634,33 +646,31 @@ machine, screening every Bash call in every repo, scaffolded or not.
 | Hook | What it does | Ships in |
 |---|---|---|
 | `block-dangerous` (guard) | destructive-command guard: recursive deletes, moves and recursive chmod/chown of roots, home and core system dirs; raw disk writes; filesystem formats; fork bombs (not git operations or project-level `rm -rf`) | `ccmaf-kernel` (safety) |
-| kernel budget counter | tool-call budget with nags at the half and full marks | `ccmaf-kernel` (safety) |
+| `wave-guard` | while parallel agents share one tree, blocks git commands that would sweep up another agent's work | `ccmaf-kernel` |
 | `guard-interpreter-check` | reports if the guard has lost its interpreter and is silently off | `ccmaf` core (safety tier) |
 | `core-context` | injects the digest + check table at session start (v2 projects only) | `ccmaf` core |
-| `enforce-state` | blocks session end until `TASKS.md`, `STATUS.md`, and progress are updated | `ccmaf` core |
-| `drift-guard` | flags divergence between claimed state and the working tree mid-session | `ccmaf` core |
-| `task-budget-counter` | per-task tool-call budgets — a best-effort meter of the calls the harness shows it; the authoritative check is `/ccmaf:build`'s return-time audit of the worker's reported count | `ccmaf` core (v2) |
+| `enforce-state` | asks once, if work was done, for `STATUS.md` to be updated before the session ends | `ccmaf` core |
 | `unattended-guard` | under `CLAUDE_UNATTENDED=1`: denies interactive prompts, halts mutating tools on a doctor CRITICAL | `ccmaf` core (v2) |
 | `session-start-marker` | records HEAD at session start for later re-anchor and diff | `ccmaf` core |
-| `checkpoint-watermark` | nudges a `## WIP` checkpoint as the window fills | `ccmaf` core |
 | `precompact-snapshot` | snapshots working state before a compaction | `ccmaf` core |
 | `reanchor` | injects the reconcile directive after a compaction (auto or manual) | `ccmaf` core |
 | `postcompact-archive` | archives the pre-compact snapshot | `ccmaf` core |
 | `format` | auto-format dispatch by detected stack | `devhooks` |
 | `lint` | lint dispatch by detected stack | `devhooks` |
 | `verify-deps` | checks requested packages against the registry before install | `devhooks` |
-| `filter-test-output` | trims noisy test output before it floods the window | `devhooks` |
 | `console-heartbeat` | keeps the Console registry entry fresh; no-op unless opted in | `console` |
 | `console-autostart` | brings an opted-in project's Console up at session start | `console` |
-| `suggest-compact` · `cost-tracker` | compaction-cadence nudge · local cost telemetry (sub-features of `drift-guard` / `enforce-state`, each with its own disable ID) | `ccmaf` core |
+| `cost-tracker` | local cost telemetry (a sub-feature of `enforce-state` with its own disable ID) | `ccmaf` core |
 
 Names in backticks are the hooks' stable names, and most of them double as their
-`CLAUDE_DISABLED_HOOKS` disable ID. The exceptions: `core-context`, `task-budget-counter`,
-`unattended-guard` and the kernel budget counter have no disable ID (they can't be switched off by name).
+`CLAUDE_DISABLED_HOOKS` disable ID. The exceptions: `core-context`,
+`unattended-guard` and `wave-guard` have no disable ID (they can't be switched off by name).
 `block-dangerous` honours only an explicit disable, never a profile.
 
-On the v1 line the same hooks (minus the v2-only pair) live as files under `.claude/hooks/`,
-exactly as before.
+On the v1 line the hooks live as files under `.claude/hooks/`, including four that v2 has
+retired: the drift guard, the context watermark, the compaction nudge and the test-output filter.
+Runaway work on v2 is limited by a stop rule in the digest, a turn limit on worker agents, and
+`/ccmaf:build` checking each worker's tool count when it returns.
 
 Tuning — profiles, per-hook disables, and the legacy opt-outs — is in the
 [configuration reference](#configuration-reference).
@@ -795,8 +805,9 @@ recommendation; open a fold when you want a knob.
   An explicit disable always wins, even for safety-tier hooks.
 - Legacy per-hook opt-outs compose with the above: `CLAUDE_DEP_VERIFY=0` (skip registry
   checks), `CLAUDE_DOTNET_FORMAT=1` / `CLAUDE_DOTNET_LINT=1` (opt into slow .NET tooling),
-  `CLAUDE_SUGGEST_COMPACT_TURNS=N` (compaction-nudge cadence).
-- Session-lifecycle knobs: `CLAUDE_CONTEXT_WINDOW_TOKENS=N` (window size for the watermark
+  `CLAUDE_RUST_LINT=1` (opt into clippy on edit).
+- v1 line only: `CLAUDE_SUGGEST_COMPACT_TURNS=N` (compaction-nudge cadence),
+  `CLAUDE_CONTEXT_WINDOW_TOKENS=N` (window size for the watermark
   estimate; set `1000000` on a 1M-context session or the checkpoint nudge fires immediately)
   and `CLAUDE_CHECKPOINT_WATERMARK_PCT=N` (nudge threshold, default 75).
 
@@ -932,7 +943,7 @@ Licensed [MIT](LICENSE).
 
 ---
 
-*README audited against CCMAF v2.0 (2026-08). The labeled diagrams were generated with
+*README audited against `ccmaf` 2.1.0 (2026-12). The labeled diagrams were generated with
 `/image`; the Console screenshots are still pending (placeholders in Part VI) — they will be
 real captures, never generated.*
 

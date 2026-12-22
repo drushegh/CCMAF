@@ -36,8 +36,8 @@ Install once per machine; every repo gets:
   `;`/`&&`/`||`/`|`-separated segments that start with `git`; git run
   inside `bash -c` or a script is not seen. Defence in depth, not a
   boundary.
-- **A spend bound** — a PostToolUse tool-call counter that reminds the model
-  at 30/60/120+ calls to stop and report if the stated done-check isn't green.
+- **A spend bound** — kernel rule 2: stop and report at ~30/60/120 tool calls if
+  the stated done-check isn't green. An instruction, not a hook.
 - **The kernel discipline** — injected at session start ([KERNEL.md](KERNEL.md)):
   state a command-checkable definition of done, work surgically, verify
   before referencing, end with a five-line receipt.
@@ -62,7 +62,7 @@ claude plugin update ccmaf-kernel@ccmaf
 
 In a project scaffolded with the full framework (marked by
 `.claude/.framework-version`), the kernel **self-defers**: context injection
-and the budget counter become silent no-ops (the framework's own instruction
+becomes a silent no-op (the framework's own instruction
 set and lifecycle hooks take over), while the guard stays live.
 
 - **v2 projects** (`FRAMEWORK_LINE=v2` — the `ccmaf` core plugin): this

@@ -2,7 +2,7 @@
 # core_plugin.bats — the ccmaf CORE plugin (TASK-171).
 #
 # Covers the v2-content activation gate (§0), the SessionStart digest with
-# its 10KB inline ceiling (S1), the per-task budget counter (§6), the
+# its 10KB inline ceiling (S1), the
 # unattended machine gates (§8), and the kernel-side coverage-blackout
 # warning + liveness markers (§0/D1-a). Hermetic per helpers.bash: every
 # hook runs inside a throwaway git repo.
@@ -80,47 +80,51 @@ STARTUP='{"session_id":"s1","source":"startup"}'
   [[ "$output" != *"UNATTENDED RUN"* ]]
 }
 
-# ---------- per-task budget counter (§6) ----------
+# ---------- boot view index ----------
 
-@test "budget counter: no-op in a v1 repo even with a dispatch marker" {
-  mark_ccmaf
-  printf 'class=S\n' > "$REPO/.claude/telemetry/.task-dispatch.TASK-1"
-  run corehook hooks/task-budget-counter.sh "$STARTUP"
-  [ "$status" -eq 0 ]
-  [ ! -f "$REPO/.claude/telemetry/.task-count.TASK-1" ]
+seed_big_board() {
+  { printf '# Task Board\n## Feature Lane\n### In Progress\n'
+    for i in $(seq 1 12); do printf '#### [TASK-%s] active %s\n' "$i" "$i"; yes 'BODY-TEXT filler filler filler filler' | head -n 60; done
+    printf '### Verify\n#### [TASK-50] waiting\nBODY-TEXT\n### Done\n#### [TASK-60] old\nBODY-TEXT\n## Bug-Fix Lane\n### Reported\n#### [BUG-9] a bug\n'
+  } > "$REPO/.claude/TASKS.md"
+  printf '# Status\n## Active Work\nx\n## Blockers\n- waiting on the API key\n## Next Up\n1. do the next thing\n' > "$REPO/.claude/STATUS.md"
+  printf '## Rolling Summary\nold\n## WIP 2026-12-22\nhalf-done migration\n## 2026-12-21 older\nOLDER-ENTRY\n' > "$REPO/.claude/claude-progress.txt"
+  printf '# Decisions\n## 2026-12-01 - chose X\nwhy\n' > "$REPO/.claude/DECISIONS.md"
 }
 
-@test "budget counter: no-op in a v2 repo without a dispatch marker" {
-  mark_ccmaf_v2
-  run corehook hooks/task-budget-counter.sh "$STARTUP"
+@test "boot view: a large board still gets WIP, blockers, next step and headings to the model" {
+  mark_ccmaf_v2; seed_big_board
+  run corehook hooks/core-context.sh "$STARTUP"
   [ "$status" -eq 0 ]
-  run bash -c "ls '$REPO/.claude/telemetry/'.task-count.* 2>/dev/null"
-  [ -z "$output" ]
+  [ "${#output}" -lt 10000 ]
+  [[ "$output" == *"[TASK-12] active 12"* ]]
+  [[ "$output" == *"[BUG-9] a bug"* ]]
+  [[ "$output" == *"Verify: 1"* ]]
+  [[ "$output" == *"half-done migration"* ]]
+  [[ "$output" == *"waiting on the API key"* ]]
+  [[ "$output" == *"do the next thing"* ]]
+  [[ "$output" != *"BODY-TEXT"* ]]
+  [[ "$output" != *"OLDER-ENTRY"* ]]
+  [[ "$output" != *"truncated for the SessionStart"* ]]
 }
 
-@test "budget counter: nags at half and at budget for class S (15, 30)" {
-  mark_ccmaf_v2
-  printf 'class=S\n' > "$REPO/.claude/telemetry/.task-dispatch.TASK-9"
-  printf '14' > "$REPO/.claude/telemetry/.task-count.TASK-9"
-  run corehook hooks/task-budget-counter.sh "$STARTUP"
+@test "boot view: refuses a duplicate task ID instead of indexing it" {
+  mark_ccmaf_v2; seed_big_board
+  printf '#### [TASK-3] duplicate\n' >> "$REPO/.claude/TASKS.md"
+  run corehook boot/boot-view.sh ''
   [ "$status" -eq 2 ]
-  [[ "$output" == *"[TASK-9] 15 tool calls"* ]]
-  printf '29' > "$REPO/.claude/telemetry/.task-count.TASK-9"
-  run corehook hooks/task-budget-counter.sh "$STARTUP"
-  [ "$status" -eq 2 ]
-  [[ "$output" == *"blocked-return protocol"* ]]
+  [[ "$output" == *"duplicate task heading id"* ]]
+  run corehook hooks/core-context.sh "$STARTUP"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"boot-view: INCOMPLETE"* ]]
 }
 
-@test "budget counter: silent between thresholds; counts tasks independently" {
+@test "cold-start: every check reports a row, in order" {
   mark_ccmaf_v2
-  printf 'class=M\n' > "$REPO/.claude/telemetry/.task-dispatch.TASK-2"
-  printf 'class=M\n' > "$REPO/.claude/telemetry/.task-dispatch.TASK-3"
-  printf '10' > "$REPO/.claude/telemetry/.task-count.TASK-2"
-  printf '28' > "$REPO/.claude/telemetry/.task-count.TASK-3"
-  run corehook hooks/task-budget-counter.sh "$STARTUP"
+  run corehook boot/cold-start.sh ''
   [ "$status" -eq 0 ]
-  [ "$(cat "$REPO/.claude/telemetry/.task-count.TASK-2")" = "11" ]
-  [ "$(cat "$REPO/.claude/telemetry/.task-count.TASK-3")" = "29" ]
+  order=$(printf '%s\n' "$output" | grep -oE '^(doctor|update-nudge|skills-check|console-check|insights) ' | tr -d ' \n')
+  [ "$order" = "doctorupdate-nudgeskills-checkconsole-checkinsights" ]
 }
 
 # ---------- unattended machine gates (§8) ----------

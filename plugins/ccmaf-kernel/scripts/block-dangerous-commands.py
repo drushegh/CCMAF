@@ -1209,9 +1209,17 @@ def _redirects_into_device(tokens) -> bool:
 # background then invokes itself. Match that shape for ANY function name
 # rather than hard-coding the traditional one-character name — in both the
 # `f() { … }` and the `function f { … }` definition forms.
-_FORK_BOMB = re.compile(r"([^\s(){}|&;]+)\s*\(\)\s*\{[^}]*\|\s*\1[^}]*&")
+# The piped-to name must END where the function name ends (`_NAME_END`): a bare
+# back-reference also matched a mere prefix, so `killport() { … | tr … && … }`
+# was refused because the regex could start mid-name at `t`. Redirection
+# characters count as an end too — `f() { f|f>/dev/null& }` is still a bomb — and
+# so do expansion, escape and quote characters, which can add nothing to the name.
+# The look-behind stops the name itself from starting in the middle of a word.
+_NAME_END = r"(?![^\s(){}|&;<>$`\\'\"])"
+_FORK_BOMB = re.compile(
+    r"(?<![\w.-])([^\s(){}|&;]+)\s*\(\)\s*\{[^}]*\|\s*\1" + _NAME_END + r"[^}]*&")
 _FORK_BOMB_KW = re.compile(
-    r"\bfunction\s+([^\s(){}|&;]+)\s*(\(\))?\s*\{[^}]*\|\s*\1[^}]*&")
+    r"\bfunction\s+([^\s(){}|&;]+)\s*(\(\))?\s*\{[^}]*\|\s*\1" + _NAME_END + r"[^}]*&")
 _QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 
 
@@ -1288,10 +1296,10 @@ except Exception:
 
 # --- Telemetry (best-effort; never affects the decision) -------------------
 try:
-    root = subprocess.check_output(
-        ["git", "rev-parse", "--show-toplevel"],
-        text=True, stderr=subprocess.DEVNULL,
-    ).strip()
+    # Nearest folder holding .git (a file in a linked worktree). Walking up is
+    # far cheaper than starting git on every command.
+    here = Path.cwd()
+    root = next(p for p in (here, *here.parents) if (p / ".git").exists())
     # Only record telemetry in a CCMAF project, marked by the update-system
     # pin .claude/.framework-version (every consumer carries it). A bare
     # .claude dir is NOT the marker — any Claude Code repo has one — and this

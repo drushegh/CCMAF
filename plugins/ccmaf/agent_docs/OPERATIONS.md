@@ -1,6 +1,6 @@
 # Operations — cross-cutting reference
 
-The digest (`plugins/ccmaf/DIGEST.md`) covers always-loaded standing rules.
+The digest (`DIGEST.md`) covers always-loaded standing rules.
 This file is the on-demand reference it points to: hook tuning, permission
 gating, MCP guidance, framework-feedback routing, code-quality rules, code
 navigation, the reference-documents index, and the unattended profile. Read
@@ -30,11 +30,7 @@ carry a drift-guarded copy; the kernel has none, its guard reads
 
 Legacy per-hook opt-outs still work and compose with the above:
 `CLAUDE_DEP_VERIFY=0` (skip dependency registry checks), `CLAUDE_DOTNET_FORMAT=1`
-/ `CLAUDE_DOTNET_LINT=1` (opt into slow .NET tooling), `CLAUDE_SUGGEST_COMPACT_TURNS=N`
-(compaction-nudge cadence). Session-lifecycle knobs: `CLAUDE_CONTEXT_WINDOW_TOKENS=N`
-(window size for the watermark % estimate; default 200000 — **set 1000000 on
-a [1m]-context session** or the checkpoint nudge fires immediately),
-`CLAUDE_CHECKPOINT_WATERMARK_PCT=N` (nudge threshold %, default 75).
+/ `CLAUDE_DOTNET_LINT=1` / `CLAUDE_RUST_LINT=1` (opt into slow .NET or clippy linting).
 
 ## Permission Gating (consumer-tunable)
 
@@ -165,15 +161,13 @@ it yourself: `claude plugin list --json` → the `ccmaf` entry's
   Windows processes/ports, shell and encoding, git/gh multi-account, plugin
   authoring) → the ccmaf plugin's `agent_docs/platform-gotchas.md`. Check it
   before logging a platform quirk in your own GOTCHAS
-- Gotchas → `.claude/GOTCHAS.md` · Framework metrics →
-  `.claude/framework-metrics.md`
+- Gotchas → `.claude/GOTCHAS.md`
 
 ## Unattended profile (`CLAUDE_UNATTENDED=1`)
 
 Per-run scope, four layers:
 
-1. **Digest banner policies** — at 90% context: checkpoint + compact
-   without asking. On ambiguity with a defensible minimum: take it, log to
+1. **Digest banner policies** — On ambiguity with a defensible minimum: take it, log to
    `.claude/unattended-log.md`, continue. On ambiguity with no defensible
    minimum: mark the task Blocked with a written question and move to the
    next task — never end the run because a question arose.
@@ -188,7 +182,7 @@ Per-run scope, four layers:
    halt beats "never end the run."**
    **Halt-file lifecycle:** while `.claude/unattended-halt.md` exists AND
    doctor still reports a live CRITICAL finding, the Stop hook's
-   NON-NEGOTIABLE state-file enforcement (TASKS/STATUS/progress) is
+   STATUS.md check is
    suspended too — deadlock prevention, since a halted run cannot Write to
    satisfy that gate. The file is not permanent: the next session's cold
    start clears it automatically once doctor no longer reports CRITICAL, so

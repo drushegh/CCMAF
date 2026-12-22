@@ -7,10 +7,35 @@ description: THIN build loop — dispatch against plan specs with budgets, recei
 `FRAMEWORK_LINE=v2`; if the file exists without it this is a v1 project —
 use the bundled `/build` or migrate.
 
-The v2 shape: the plan carries the judgement (specs, budgets); this loop
-dispatches, verifies cheaply, gates on machine booleans, and never estimates
-what hooks measure. Unattended (`CLAUDE_UNATTENDED=1`) policies apply
-throughout (digest banner + `agent_docs/OPERATIONS.md`).
+The plan carries the judgement (specs, budgets); this loop dispatches,
+verifies cheaply and gates on machine booleans. Unattended
+(`CLAUDE_UNATTENDED=1`) policies apply throughout (digest banner +
+`agent_docs/OPERATIONS.md`).
+
+## Small task (class S): one session, one review
+
+Use this path when the digest's "small change" definition holds. It does NOT
+hold for auth, money, migrations, shell or untrusted input, a contract, more
+than one module, or an unattended run with no green test gate: use the full
+loop below for those.
+
+1. Move the task to In Progress. Check GOTCHAS.md for the area.
+2. Build it yourself. If `.claude/specs/TASK-XXX.md` exists it is the
+   acceptance: satisfy it without editing its assertions. Run the affected
+   tests and keep the literal summary line.
+3. Commit (`type: description (TASK-XXX)`, explicit paths).
+4. Spawn ONE fresh `ccmaf:reviewer` on that diff. Give it the task text, the
+   commit, the spec path if there is one, and your test line; it re-runs the affected tests itself. Fix what it
+   finds and have the same reviewer check the fix.
+5. When it approves: paste the literal test line into the task entry, write the verify seed if `.claude/console/` exists
+   (`agent_docs/verify-handback.md`), move the task to Verify with
+   `board-move.sh`, update STATUS.md once, commit.
+
+If the change turns out not to be small, set `**Budget:** M` on the entry and
+continue with the full loop. About 40 tool calls without a passing check is a
+different case: stop, as the digest's Limits say. Do not promote a failing task.
+
+## Full loop (class M and L)
 
 1. **Pick the highest-priority unblocked task** from `.claude/TASKS.md`.
    None → tell the user: "No tasks found. Run /ccmaf:analyse and /ccmaf:plan
@@ -20,17 +45,16 @@ throughout (digest banner + `agent_docs/OPERATIONS.md`).
    In Progress now, before any code changes** (Blocked instead if a blocker
    surfaces). Subagents never move board entries; the main session does.
 
-2. **Context capacity is the watermark hook's concern, not yours** (§5.7 —
-   the token-estimation steps are deliberately gone). If the checkpoint-
-   watermark nudge has fired at its high mark: flush a `## WIP` checkpoint
-   and compact — attended, say so first; unattended, do it and log.
+2. **Long runs:** flush a `## WIP` note to `claude-progress.txt` at natural
+   breakpoints. A compaction keeps only what disk holds.
 
 3. **Dispatch.** Route UI-facing tasks to `ccmaf:ui-designer`, everything
    else to `ccmaf:developer` (bare role name if the namespaced type doesn't
-   resolve). **Before the Agent() call**, arm the budget counter:
-   `printf 'class=<S|M|L from the board entry>\n' > .claude/telemetry/.task-dispatch.TASK-XXX`
-   (default M if the entry lacks a Budget field). Brief (fill every bracket;
-   drop nothing except the unused one of the two commit entries):
+   resolve). **Before the Agent() call**, mark the
+   dispatch: `printf 'class=<S|M|L from the board entry>\n' > .claude/telemetry/.task-dispatch.TASK-XXX`
+   (default M; wave mode and step 8 read these markers).
+   Brief (fill every bracket; drop nothing except the unused one of the two
+   commit entries):
 
    "Implement [TASK-XXX]: [description].
    Spec: read `.claude/specs/TASK-XXX.md` — this is your acceptance. You
@@ -38,13 +62,9 @@ throughout (digest banner + `agent_docs/OPERATIONS.md`).
    spec passes, not that your own checks pass.
    Contract: [include the relevant contract from ECOSYSTEM.md]
    Check GOTCHAS.md for: [relevant area]
-   Budget: [class] ≈ [30|60|120] tool calls. TRACK YOUR OWN call count — a
-   counter hook MAY additionally nag you, but hook visibility inside a
-   dispatch is harness-dependent (falsified live on the interactive
-   desktop path 2026-08-10, and a worker confabulated the promised nag):
-   never rely on a nag arriving, and never report one you did not verbatim
-   receive. At budget without green acceptance: STOP — write findings to
-   `.claude/review-findings.md` scratch section, return
+   Budget: [class] ≈ [30|60|120] tool calls. Keep your own rough count;
+   nothing counts for you. At budget without green acceptance: STOP, write
+   findings to `.claude/review-findings.md` scratch section, return
    `blocked: <one-line question>`.
    Treat any anomaly (counts that don't reconcile, warnings you want to
    call pre-existing, identical outputs across different cases) as a
@@ -74,12 +94,8 @@ throughout (digest banner + `agent_docs/OPERATIONS.md`).
    **Parallel dispatch (2+ workers in one wave):** every brief additionally
    gets an ownership manifest — "You OWN [paths] (may write); you CONSUME
    [paths] (read, never modify)" — with disjoint OWN sets. One
-   `.task-dispatch.<ID>` marker per task. **Budget caveat while parallel:**
-   PostToolUse events carry no per-task attribution, so while more than one
-   task is armed the per-task nags are suppressed and ONE wave-level nag
-   fires at 2× and again at 4× the largest armed budget. Treat it as "the
-   wave is long", not a per-task verdict — each task is still judged at
-   return by the step-4 `tool_uses` audit. When the wave completes and BEFORE review, run
+   `.task-dispatch.<ID>` marker per task. When the wave completes and BEFORE
+   review, if any two workers share a contract or interface, run
    `ccmaf:reconciler` in `scoped` mode across the wave's boundaries; route
    violations back to owning builders, bounded to 2 rounds.
 
@@ -122,14 +138,12 @@ throughout (digest banner + `agent_docs/OPERATIONS.md`).
    committed to main despite isolation.
 
 4. **On return, AUDIT the budget, then disarm.** The Agent result line
-   reports the worker's actual tool-use count — that is the authoritative
-   budget signal (subagent calls may not feed the session counter, so
-   `.task-count.TASK-XXX` can undercount a dispatch; acceptance-walk
-   finding 2026-08-10). Reported count over the class budget without a
+   reports the worker's actual tool-use count: that is the budget signal.
+   Reported count over the class budget without a
    `blocked:` return → record "over-budget: N/[budget]" on the board entry;
    a repeat offender is a split-this-task signal for the next /ccmaf:plan.
    Then disarm:
-   `rm -f .claude/telemetry/.task-dispatch.TASK-XXX .claude/telemetry/.task-count.TASK-XXX`.
+   `rm -f .claude/telemetry/.task-dispatch.TASK-XXX`.
    A `blocked: <question>` return → move the task to Blocked with the
    question written into its board entry; unattended, pick the next task
    and continue; attended, surface it.

@@ -1,74 +1,59 @@
 # CCMAF v2 — standing session rules
 
-This project runs the CCMAF framework (v2, plugin-served; ccmaf-kernel is the
-safety floor). This digest is the always-loaded discipline. Per-workflow detail
-lives in the `/ccmaf:*` command runbooks (loaded on invocation); cross-cutting
-reference (hook profiles, permission gating, code-quality rules, MCP guidance,
-unattended policies) in `${CLAUDE_PLUGIN_ROOT}/agent_docs/OPERATIONS.md` — read
-it when those areas come up, not preemptively.
+The `/ccmaf:*` commands carry the workflow detail; follow the matching one when
+the user asks for that work in plain words. Read
+`${CLAUDE_PLUGIN_ROOT}/agent_docs/OPERATIONS.md` only for hook, permission or
+unattended questions.
 
-## State files (NON-NEGOTIABLE)
+## Size the process to the request
 
-- `.claude/TASKS.md` — update whenever a task status changes. Entries are
-  bracketed level-4 headings `#### [TASK-N] Title`; preserve heading levels,
-  bracketed IDs, `**Field:**` markers, and `·` separators exactly.
-- `.claude/STATUS.md` — claim work at session start, record results at end.
-- `.claude/claude-progress.txt` — session summary at end; flush a `## WIP`
-  section at natural checkpoints (the load-bearing habit — a compaction can
-  only lose what disk doesn't hold).
-- Significant decisions → `.claude/DECISIONS.md` with rationale. Contract
-  changes → `.claude/ECOSYSTEM.md` FIRST (prose AND machine-readable blocks).
-  No hook enforces these two — treat them as equally binding.
-- The Stop hook blocks session end without TASKS/STATUS/progress updates.
+- **Question, review or explanation:** answer it. No task, agents or state files.
+- **Small change** (one module, clear outcome, about 40 tool calls or fewer): do
+  it yourself, run the affected tests, then get one fresh `ccmaf:reviewer` pass.
+  Skip that review only for docs, comments or config that cannot change
+  behaviour. Never small, whatever the line count: auth, money, migrations,
+  shell or untrusted input, a contract, more than one module, or an unattended
+  run with no passing test gate.
+- **Everything else:** use the board and `/ccmaf:plan` → `/ccmaf:build`.
+- When a sensible default exists, take it and say so. Ask only when the answer
+  changes the outcome and the repo cannot settle it.
 
-## Commits
+## State files (tracked work)
 
-- Every commit carries the task/bug ID: `type: description (TASK-XXX)`.
-- No task reaches Ready for Review or Done without a linked commit.
+- `.claude/STATUS.md` is the handoff. Update it once at a stopping point: what
+  changed, what is open, what is next. The Stop hook asks once if work was done
+  and it was not touched.
+- Move a task in `.claude/TASKS.md` when its status really changes. Keep
+  `#### [TASK-N] Title` headings, `**Field:**` markers and `·` separators.
+- `/ccmaf:wrapup` adds the `.claude/claude-progress.txt` session entry, commits
+  and pushes: run it before switching machine. On long work, flush a `## WIP`
+  note there at natural breakpoints.
+- Lasting decisions go in `.claude/DECISIONS.md`. Change a contract in
+  `.claude/ECOSYSTEM.md` before the code.
+- Commits for tracked work carry the ID: `type: description (TASK-N)`.
 
-## Agents
+## Delegated work
 
-- Architect plans · Developer implements · Tester tests · Reviewer reviews.
-  Supporting: verifier (confirms claims), researcher (cited evidence),
-  ui-designer / ux-critic (UI), reconciler (horizontal audit). Spawn as
-  `ccmaf:<role>`; fall back to the bare role name if that doesn't resolve.
-- The agent that writes code never reviews it; the agent that made a claim
-  never verifies it.
-- Contract mismatch → STOP and flag it. Tightening inline is fine; widening
-  escalates to the Architect.
+- Spawn roles as `ccmaf:<role>`. Whoever wrote the code does not review it;
+  whoever made a claim does not verify it. Subagents do not move the board, and
+  commit only when the brief says so.
+- Contract mismatch: stop and flag it. Widening a contract goes to the architect.
+- One board task per separately acceptable feature. A verify seed is written only
+  when testing passes. Only the user moves Verify → Done.
 
-## Verify handback
+## Limits
 
-- One board task per user story/feature — never bundle features in one task.
-- On Ready for Test, emit a verify seed `.claude/console/verify/<ID>.json`
-  (only when `.claude/console/` exists; write-once). Human verdicts move
-  Verify → Done.
+- About 40 tool calls without a passing check: stop, record where you are and
+  what you would try next. Attended, tell the user. Unattended, mark the task
+  Blocked with the question and move on to the next one.
+- A dispatched task's budget is S≈30, M≈60, L≈120 tool calls; at the limit it
+  returns `blocked: <question>`.
 
-## Session lifecycle
+## Session start and compaction
 
-- Disk is the source of truth. Checkpoint (WIP flush) at breakpoints;
-  `/ccmaf:wrapup` is the handoff (externalise, commit, push). Cold start
-  rehydrates from disk. After any compaction, RECONCILE: re-read state files
-  and `git status`/`git diff` against the lossy summary — disk wins for
-  committed facts, the summary only covers in-flight work.
-- Context: the watermark hook measures — never estimate token costs yourself.
-  At its high-watermark nudge: checkpoint, then compact.
-
-## Budgets
-
-- Every dispatched task carries a tool-call budget (S≈30 · M≈60 · L≈120);
-  the counter hook nags at half and at breach. On breach: stop, write
-  findings to disk, return `blocked: <one-line question>`. Unattended: log
-  the question, mark the task Blocked, move to the next task.
-
-## Cold start (after this digest, the check table, and the boot view)
-
-1. Handle raised flags — attended: ONE batched AskUserQuestion covering all
-   of them; unattended (`CLAUDE_UNATTENDED=1`): log, don't ask.
-   Doctor-CRITICAL always blocks until resolved.
-2. `git pull --ff-only` — on non-fast-forward, stop and surface it; never
-   merge or rebase blind.
-3. If the project app should run: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/start-project.sh`.
-4. Pick the highest-priority unblocked task from the board; check
-   `.claude/GOTCHAS.md` for entries in that area (platform quirks — harness,
-   Windows, shell, git/gh — are in the plugin's `agent_docs/platform-gotchas.md`).
+- Doctor CRITICAL: resolve it first. Mention other flags in one line; do not ask.
+- `git pull --ff-only`; if that fails, stop and say so. Never merge blind.
+- Then do what the user asked. Pick from the board only when asked to continue.
+- Before work in an area, check `.claude/GOTCHAS.md` for it.
+- After a compaction, check the summary against `git status`, the newest WIP note
+  and STATUS. Disk wins.

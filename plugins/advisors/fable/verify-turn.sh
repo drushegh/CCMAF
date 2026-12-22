@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify-turn.sh — prove a Fable consultation turn actually ran on claude-fable-5.
+# verify-turn.sh — prove a Fable consultation turn actually ran on claude-fable-5-2.
 #
 # Ground truth for any MODEL-OVERRIDDEN subagent is the PER-MESSAGE transcript field
 # `.message.model` — NOT the model's self-report (only proves the START of a turn) and
@@ -12,7 +12,7 @@
 #   response-file  optional; defaults to the newest _fable/<topic>/turns/*-response.md
 #
 # Env:
-#   FABLE_MODEL              required model id (default: claude-fable-5)
+#   FABLE_MODEL              required model id (default: claude-fable-5-2)
 #   FABLE_TRANSCRIPT_GLOB    override the subagent-transcript search glob if your harness
 #                            stores them somewhere other than the default below
 #
@@ -20,7 +20,7 @@
 # nonce). Exit 1 = FAIL (wrong/mixed model, missing transcript, or missing nonce).
 set -euo pipefail
 
-FABLE_MODEL="${FABLE_MODEL:-claude-fable-5}"
+FABLE_MODEL="${FABLE_MODEL:-claude-fable-5-2}"
 
 die() { printf 'verify-turn: FAIL — %s\n' "$1" >&2; exit 1; }
 
@@ -77,8 +77,11 @@ fi
 models="$(jq -r 'select(.type=="assistant") | .message.model // empty' "$transcript" | sort | uniq -c || true)"
 [ -n "$models" ] || die "no assistant records with a .message.model in $transcript"
 
-# PASS iff the ONLY model seen is FABLE_MODEL.
-other="$(printf '%s\n' "$models" | awk -v m="$FABLE_MODEL" 'NF && $2 != m {print}')"
+# PASS iff FABLE_MODEL answered and no other model did. "<synthetic>" marks a message the
+# harness wrote itself (an API error notice, say), not a model turn, so it is not counted.
+other="$(printf '%s\n' "$models" | awk -v m="$FABLE_MODEL" 'NF && $2 != m && $2 != "<synthetic>" {print}')"
+seen="$(printf '%s\n' "$models" | awk -v m="$FABLE_MODEL" '$2 == m {print; exit}')"
+[ -n "$seen" ] || die "no turn by $FABLE_MODEL in $transcript"
 if [ -n "$other" ]; then
   printf 'verify-turn: FAIL — %s shows non-%s model(s):\n%s\n' "$transcript" "$FABLE_MODEL" "$models" >&2
   exit 1

@@ -42,12 +42,12 @@ backgrounded run — the opposite of the read-only, text-only, empty-world advis
   (There is no `set` mode yet — run `/image` once per subject with the same prefix and `--ratio`.)
 
 ## Step 1 — Parse the model override (default Terra; codex-only)
-- First, if `$ARGUMENTS` contains `--ratio <W:H>` (e.g. `--ratio 16:9`), remove it and append
+- First, if the request contains `--ratio <W:H>` (e.g. `--ratio 16:9`), remove it and append
   this line to the brief: `Aspect ratio: EXACTLY <W:H> — compose for that frame.` Reject a value
   that is not two positive integers joined by `:`. Parse the rest as below.
-- Split the FIRST whitespace token of `$ARGUMENTS`:
+- Split the FIRST whitespace token of the request:
   - if it is exactly **`terra`**, **`sol`**, or **`luna`** → that is the advisor; the REST is the brief.
-  - otherwise → advisor = **`terra`** (default) and the WHOLE `$ARGUMENTS` is the brief.
+  - otherwise → advisor = **`terra`** (default) and the WHOLE request is the brief.
 - **Reject** `fable` (or any non-codex / unknown id) that was given AS an explicit override — the
   built-in `image_gen` tool is codex-only; Fable is a Claude text advisor with no image surface.
   Stop and tell the user (don't silently fall back). A bare brief that merely *starts* with an
@@ -110,9 +110,3 @@ When it finishes, read `_advisors/.imageruns/<slug>/status`:
   rendered contrast behind each text element: sample the rendered result in a grid over each text
   region and judge the WORST cell, not the average (≥4.5:1 for small text, ≥3:1 for large) before
   wiring it in.
-
-## Guards recap
-1. **Codex-only override** — default Terra; accept only `terra`/`sol`/`luna`; reject `fable`/unknown.
-2. **Separate surface** — never route image gen through the advisory `codex-run.sh` (read-only/text).
-3. **Background-run + fail-closed** — long timeout, tree-scoped reap; report only a real saved file.
-4. **A5 training gate** honoured; no repo internals in a brief. 5. **Provenance always disclosed** (AI-generated, which model, sub not API).

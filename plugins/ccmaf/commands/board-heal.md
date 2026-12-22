@@ -49,8 +49,6 @@ procedure) and the `contract:board-coherence` + `contract:verify-handback` block
   immediately after must be a no-op (and doctor must come back clean).
 - **Evidence over assumption:** NEVER bulk-move tasks by a blanket policy. Judge EACH task against
   demonstrable reality (Step 2) and ask the human ONLY where the evidence is genuinely ambiguous.
-- **Do the pre-task context check.** On a large board (20+ tasks) this is real work — if projected
-  context >= 90%, tell the user and offer a fresh session.
 
 ## Step 0 — Open a board task for the heal itself
 Create `#### [TASK-N]` (next free numeric id — see "Allocating a free id" below) in the Feature lane's

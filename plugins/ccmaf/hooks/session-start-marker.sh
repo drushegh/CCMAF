@@ -20,12 +20,10 @@
 # hook and enforce-state-update.sh fall back to the same UNSUFFIXED legacy
 # name, so the no-jq path stays coherent end-to-end.
 #
-# Every SessionStart fire (startup/resume/clear/compact) re-stamps the
-# marker to the CURRENT HEAD — deliberately, including after an inline
-# compaction, so the enforced window is always "commits since the most
-# recent SessionStart", consistent with treating a post-compaction
-# re-anchor (session-reanchor.sh) as a fresh checkpoint. Suffixed markers
-# from long-dead sessions are pruned here so they never accumulate.
+# startup/clear re-stamp the marker to the current HEAD. compact/resume continue
+# the SAME work, so they keep an existing marker while uncommitted work is in the
+# tree: re-stamping there hid pre-compaction edits from the Stop gate, and a
+# session could end with nothing recorded.
 #
 # Marker format: line 1 = the HEAD sha (the only line older readers use —
 # /ccmaf:build reads `head -1`), line 2 = `started=<epoch>`, the session's
@@ -54,7 +52,7 @@ INPUT=$(cat 2>/dev/null || true)
 # v2 adaptation: source the core plugin's OWN copy of the shared lib via
 # CLAUDE_PLUGIN_ROOT (devhooks/console precedent). Inline fallback
 # definition of core_active covers the lib failing to load — same shape as
-# the sibling core-plugin hooks (core-context.sh / task-budget-counter.sh /
+# the sibling core-plugin hooks (core-context.sh /
 # unattended-guard.sh).
 _lib="${CLAUDE_PLUGIN_ROOT:-}/hooks/lib/hook-common.sh"
 # shellcheck source=/dev/null
@@ -80,10 +78,10 @@ fi
 # character class — the id becomes part of a filename, so anything outside
 # [A-Za-z0-9._-] is dropped. enforce-state-update.sh applies the IDENTICAL
 # sanitisation so both sides always derive the same name.
-SID=""
+SID="" SRC=""
 if command -v jq >/dev/null 2>&1; then
-  SID=$(printf '%s' "$INPUT" | jq -r '.session_id // empty' 2>/dev/null || true)
-  SID="${SID%$'\r'}"
+  { IFS= read -r SID; IFS= read -r SRC; } < <(printf '%s' "$INPUT" | jq -r '(.session_id // ""), (.source // "")' 2>/dev/null) || true
+  SID="${SID%$'\r'}"; SRC="${SRC%$'\r'}"
 fi
 SID=$(printf '%s' "$SID" | tr -cd 'A-Za-z0-9._-')
 
@@ -92,10 +90,27 @@ git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || { echo "{}"; exit 0; }
 
 # Prune suffixed markers left by long-dead sessions (cheap, best-effort).
 # mtime = that session's last Stop (enforce-state-update.sh touches its own
-# marker every Stop), so +7 means a week with no turn at all. The current
-# session's marker is immune: it is (re)written just below.
+# marker every Stop), so +7 means a week with no turn at all. This session's
+# own marker is kept: a session resumed after a week may still have open work.
 find "$ROOT/.claude" -maxdepth 1 -name '.session-start-commit.*' -type f \
-  -mtime +7 -delete 2>/dev/null || true
+  ! -name ".session-start-commit.${SID:-none}" -mtime +7 -delete 2>/dev/null || true
+
+# Dispatch markers outlive a crashed /ccmaf:build; wave-guard counts them, so
+# clear the stale ones here (.task-count/-owner/-wave are leftovers of the
+# retired budget counter).
+find "$ROOT/.claude/telemetry" -maxdepth 1 -type f \
+  \( -name '.task-dispatch.*' -o -name '.task-count.*' -o -name '.task-owner.*' -o -name '.task-wave*' \) \
+  -mtime +2 -delete 2>/dev/null || true
+
+MARKER="$ROOT/.claude/.session-start-commit${SID:+.$SID}"
+case "$SRC" in
+  compact|resume)
+    if [ -s "$MARKER" ] && git -C "$ROOT" status --porcelain 2>/dev/null \
+         | grep -qvE '(^...|/)\.claude/(\.|telemetry/|[^/]+\.(md|txt)$)'; then
+      touch "$MARKER" 2>/dev/null
+      echo "{}"; exit 0
+    fi ;;
+esac
 
 # `git rev-parse HEAD` on an UNBORN HEAD (no commits yet) is a genuine git
 # gotcha, not a hypothetical: it exits 128 but still prints the literal
@@ -104,7 +119,6 @@ find "$ROOT/.claude" -maxdepth 1 -name '.session-start-commit.*' -type f \
 # therefore treat that as a valid sha and write "HEAD" as the marker — the
 # exit status must be checked too, not just non-emptiness.
 if HEAD_SHA=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null) && [ -n "$HEAD_SHA" ]; then
-  MARKER="$ROOT/.claude/.session-start-commit${SID:+.$SID}"
   mkdir -p "$ROOT/.claude" 2>/dev/null
   _tmp="$MARKER.tmp"
   command -v unique_tmp >/dev/null 2>&1 && _tmp=$(unique_tmp "$MARKER")

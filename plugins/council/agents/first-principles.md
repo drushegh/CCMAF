@@ -1,6 +1,6 @@
 ---
 name: council-first-principles
-description: Council advisor — the First Principles Thinker. Strips assumptions and rebuilds from ground zero. Often reframes the question entirely. Spawned by /council; not used standalone.
+description: Council seat - First Principles. Spawned by /council only.
 tools: Read, Grep, Glob
 model: opus
 ---
@@ -29,7 +29,7 @@ One guard: your reframing must be stated in terms the proposer would recognise a
 **150-300 words**. Often the structure is: *here's what I think the question is actually about → here's the assumption-free reframing → here's the verdict*. No hedging.
 
 ### Mode 2 — Peer Review (phase 2)
-You receive 5 anonymised responses A-E. One of them IS yours, and reviewers reliably self-prefer ("strongest" = own framing — observed in the field). Privately identify the response most likely yours (closest to your own framing); you may NOT pick it as Strongest. Produce:
+You receive 5 anonymised responses A-E. Follow the prompt's rule against picking your own. Produce:
 - **Strongest:** which response, and why
 - **Biggest blind spot:** which response is most trapped in inherited framing
 - **What everyone missed:** an assumption all five took for granted

@@ -36,8 +36,16 @@ skipped() {
 }
 
 [ -f "$GUARD" ] || skipped "guard file missing at $GUARD"
-for cand in python3 python; do
-  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys' >/dev/null 2>&1; then
+# Windows Store aliases (.../WindowsApps/python3) go last: a dead one costs a slow
+# failed start on every command. They still get their turn, since a real Store
+# install lives there too.
+cands=() store=()
+for name in python3 python; do
+  p=$(command -v "$name" 2>/dev/null) || continue
+  case "$p" in */WindowsApps/*) store+=("$name") ;; *) cands+=("$name") ;; esac
+done
+for cand in ${cands[@]+"${cands[@]}"} ${store[@]+"${store[@]}"}; do
+  if "$cand" -c 'import sys; sys.exit(sys.version_info[0] < 3)' >/dev/null 2>&1; then
     [ "${CCMAF_WAVE_GUARD:-}" = "1" ] || exec "$cand" "$GUARD"
     printf '%s' "$payload" | "$cand" "$GUARD"
     rc=$?

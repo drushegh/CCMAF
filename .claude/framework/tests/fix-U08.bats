@@ -60,7 +60,6 @@ EOF
     run bash -c "cd '$REPO' && CLAUDE_PROJECT_DIR='$REPO' bash '$FW_REPO_ROOT/$bv'"
     [ "$status" -eq 0 ]
     [[ "$output" != *"DONE-BODY-LEAK"* ]]
-    [[ "$output" == *"active notes"* ]]   # a non-Done entry keeps its own sub-heading
     [[ "$output" == *"BUG-9"* ]]
   done
 }

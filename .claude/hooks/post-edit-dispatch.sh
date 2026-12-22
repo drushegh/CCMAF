@@ -57,6 +57,10 @@ if command -v jq >/dev/null 2>&1; then
 fi
 command -v normalize_tool_path >/dev/null 2>&1 && file=$(normalize_tool_path "$file")
 
+# Nothing below acts on prose or lock files, so do not start three more shells.
+# (.txt goes on: requirements.txt is dependency-checked.)
+case "$file" in *.md|*.lock) exit 0 ;; esac
+
 root=$(git rev-parse --show-toplevel 2>/dev/null || true)
 
 export CLAUDE_POSTEDIT_FILE="$file"

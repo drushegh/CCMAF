@@ -96,17 +96,6 @@ seed_state_commit() {
   [ "$status" -eq 0 ]
 }
 
-@test "U14 checkpoint-watermark: throttle state persists without a git repo" {
-  command -v jq >/dev/null 2>&1 || skip "jq not available"
-  local nogit="$BATS_TEST_TMPDIR/nogit"
-  mkdir -p "$nogit/.claude"
-  printf 'FRAMEWORK_LINE=v2\n' > "$nogit/.claude/.framework-version"
-  run corehook hooks/checkpoint-watermark.sh '{"hook_event_name":"PostToolUse","session_id":"c1"}' "$nogit"
-  [ "$status" -eq 0 ]
-  [ -f "$nogit/.claude/.checkpoint-state" ]
-  grep -q '^CKPT_SID=c1$' "$nogit/.claude/.checkpoint-state"
-}
-
 # ---------- Stop gate: state files dirty from an EARLIER session ----------
 
 @test "U14 enforce-state (plugin): state files left dirty before this session do not satisfy the gate" {
@@ -158,73 +147,6 @@ seed_state_commit() {
   # Another session's start does not prune it.
   run corehook hooks/session-start-marker.sh '{"session_id":"other"}'
   [ -f "$REPO/.claude/.session-start-commit.live" ]
-}
-
-# ---------- drift-guard Indicator 3 ----------
-
-@test "U14 drift-guard: the commented [BUG-XXX] template on an empty board does not nag" {
-  command -v jq >/dev/null 2>&1 || skip "jq not available"
-  mark_ccmaf_v2
-  cp "$CORE/templates/TASKS.md" "$REPO/.claude/TASKS.md"
-  ( cd "$REPO" && git add -A && git commit -qm seed )
-  for _ in 1 2 3 4 5; do
-    run corehook hooks/framework-drift-guard.sh '{"session_id":"e1"}'
-  done
-  [[ "$output" != *"No task is marked"* ]]
-}
-
-@test "U14 drift-guard: a bug under ### Fixing counts as claimed" {
-  command -v jq >/dev/null 2>&1 || skip "jq not available"
-  mark_ccmaf_v2
-  printf '### In Progress\n\n### Todo\n\n#### [TASK-1] a\n\n### Fixing\n\n#### [BUG-7] b\n' > "$REPO/.claude/TASKS.md"
-  ( cd "$REPO" && git add -A && git commit -qm seed )
-  for _ in 1 2 3 4 5; do
-    run corehook hooks/framework-drift-guard.sh '{"session_id":"f1"}'
-  done
-  [[ "$output" != *"No task is marked"* ]]
-}
-
-@test "U14 drift-guard: the no-claim nag is throttled and no longer starves the check-in" {
-  command -v jq >/dev/null 2>&1 || skip "jq not available"
-  mark_ccmaf_v2
-  printf '### In Progress\n\n### Todo\n\n#### [TASK-1] a\n' > "$REPO/.claude/TASKS.md"
-  ( cd "$REPO" && git add -A && git commit -qm seed )
-  local nags=0 checkin=0
-  for _ in $(seq 1 12); do
-    run corehook hooks/framework-drift-guard.sh '{"session_id":"t1"}'
-    [[ "$output" == *"No task is marked"* ]] && nags=$((nags + 1))
-    [[ "$output" == *"Framework check-in"* ]] && checkin=$((checkin + 1))
-  done
-  [ "$nags" -eq 2 ]      # prompt 4, then prompt 12 (8-turn throttle)
-  [ "$checkin" -ge 1 ]   # Indicator 2 is reachable again
-}
-
-# ---------- budget counter: session-scoped markers ----------
-
-@test "U14 budget counter: another session's orphaned marker is neither counted nor nagged" {
-  mark_ccmaf_v2
-  printf 'class=S\n' > "$REPO/.claude/telemetry/.task-dispatch.TASK-5"
-  run corehook hooks/task-budget-counter.sh '{"session_id":"owner","tool_name":"Bash"}'
-  [ "$status" -eq 0 ]
-  [ "$(cat "$REPO/.claude/telemetry/.task-count.TASK-5")" = "1" ]
-  printf '14' > "$REPO/.claude/telemetry/.task-count.TASK-5"
-  run corehook hooks/task-budget-counter.sh '{"session_id":"later","tool_name":"Bash"}'
-  [ "$status" -eq 0 ]
-  [ "$(cat "$REPO/.claude/telemetry/.task-count.TASK-5")" = "14" ]
-  # The owning session still counts (and nags at 15).
-  run corehook hooks/task-budget-counter.sh '{"session_id":"owner","tool_name":"Bash"}'
-  [ "$status" -eq 2 ]
-  [[ "$output" == *"[TASK-5] 15 tool calls"* ]]
-}
-
-@test "U14 budget counter: owner stamp is dropped once its marker is gone" {
-  mark_ccmaf_v2
-  printf 'class=S\n' > "$REPO/.claude/telemetry/.task-dispatch.TASK-6"
-  run corehook hooks/task-budget-counter.sh '{"session_id":"a"}'
-  [ -f "$REPO/.claude/telemetry/.task-owner.TASK-6" ]
-  rm -f "$REPO/.claude/telemetry/.task-dispatch.TASK-6"
-  run corehook hooks/task-budget-counter.sh '{"session_id":"b"}'
-  [ ! -f "$REPO/.claude/telemetry/.task-owner.TASK-6" ]
 }
 
 # ---------- publish: exec bit carried across ----------

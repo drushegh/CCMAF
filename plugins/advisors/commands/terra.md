@@ -9,6 +9,9 @@ installed); use it for a second independent take, or when its profile suits the 
 
 `$ARGUMENTS` is the consultation topic / question (free text; if empty, ask the user first).
 
+The plugin root is `${CLAUDE_PLUGIN_ROOT}`: substitute that path wherever a runbook you open
+shows the variable.
+
 **This is a thin wrapper over the shared codex driver.** Follow the exact runbook in
 its sibling `${CLAUDE_PLUGIN_ROOT}/commands/sol.md`, with ONE substitution: the advisor is **`terra`** (not `sol`) — the
 model + effort come from `[advisors.terra]` in `advisors.toml` (project `.claude/` override, else `~/.claude/`). Concretely:

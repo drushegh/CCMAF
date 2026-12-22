@@ -16,15 +16,14 @@
 # profile or tier — the user's explicit override always wins.
 #
 # Stable hook IDs (keep in sync with settings.json registrations):
-#   block-dangerous, enforce-state, filter-test-output, drift-guard,
-#   format, lint, verify-deps, suggest-compact, cost-tracker,
-#   reanchor, precompact-snapshot, postcompact-archive, checkpoint-watermark
-#     (these four = TASK-052 session-lifecycle hooks)
+#   block-dangerous, enforce-state, format, lint, verify-deps, cost-tracker,
+#   reanchor, precompact-snapshot, postcompact-archive
+#     (these three = TASK-052 session-lifecycle hooks)
 #   console-heartbeat   (TASK-066 Console-integration hook)
 #   console-autostart   (TASK-115 — SessionStart auto-start of an opted-in Console)
 #   guard-interpreter-check (safety tier — reports on block-dangerous's own
 #     health; Audtor 2026-07-02 M1-residual fix)
-#   session-start-marker   (records the session-scoping watermark that
+#   session-start-marker   (records the session-scoping mark that
 #     enforce-state-update.sh reads; Audtor 2026-07-02 minor fix)
 #
 # Usage in a bash hook (FAIL-OPEN: if this helper is absent, the hook

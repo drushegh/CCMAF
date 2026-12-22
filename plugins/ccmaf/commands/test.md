@@ -38,8 +38,8 @@ description: Test Ready-for-Test tasks against their plan specs; emit verify see
    `items[]` = the task's use-cases (every `verdict: pending`). GATED on
    `.claude/console/` existing (absent → skip, zero coupling). WRITE-ONCE —
    never overwrite an existing seed (it holds the human's verdicts).
-   Update TASKS.md: passing → **Verify** (the human-acceptance stage — NOT
-   Done); bugs found → back to In Progress. Update STATUS.md.
+   Do NOT edit TASKS.md or STATUS.md — PROPOSE the transition in your
+   return (pass → Verify; bugs found → In Progress); the orchestrator moves it.
    Mark anything unverified: [GAP] / [ASSUMED] / [INFERRED].
    RETURN (a receipt, ~200 words): verdict (pass / fail / partial), the
    suite numbers YOU observed (pass/fail/skip counts — not adjectives, not
@@ -51,9 +51,9 @@ description: Test Ready-for-Test tasks against their plan specs; emit verify see
 
 3. POST-DELEGATION VERIFICATION (diff-based):
    a. `git diff --stat -- .claude/TASKS.md .claude/STATUS.md .claude/claude-progress.txt`
-      + changed hunks only: passing tasks → Verify (NOT Done), failing →
-      In Progress; STATUS current; progress entry present. Fix gaps
-      yourself from the receipt.
+      shows no tester edits. Then make the transitions yourself from the
+      receipt: passing tasks → Verify (NOT Done), failing → In Progress;
+      update STATUS and progress.
    b. **Commit linkage:** `git log --oneline -E --grep='TASK-XXX([^0-9]|$)' -- . ':(exclude).claude'`
       — a task cannot advance to Verify without an implementation commit
       (ID-less merge commits are fine; one ID-carrying commit is the bar).

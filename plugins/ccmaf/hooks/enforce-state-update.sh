@@ -1,9 +1,10 @@
 #!/bin/bash
-# Check that state files were updated during this session.
-# We check BOTH uncommitted changes AND commits made since this session
-# started (see session-start-marker.sh; falls back to the last 5 commits
-# repo-wide if that marker is unavailable) because the agent may have
-# already committed the state files.
+# Stop gate: if this session did work and STATUS.md (the handoff file) was not
+# touched, ask for it ONCE, softly. TASKS.md and claude-progress.txt are not
+# checked: the board moves when a status changes, and /ccmaf:wrapup writes the
+# session entry. "This session" = commits after, and files modified since, the
+# marker session-start-marker.sh wrote; without a usable marker it falls back
+# to the last 5 commits.
 
 # Capture the Stop hook payload (carries transcript_path) for the
 # cost-tracker marker below. Drained FIRST, before lib-sourcing/gating,
@@ -20,7 +21,7 @@ STOP_INPUT=$(cat 2>/dev/null || true)
 # v2 adaptation: source the core plugin's OWN copy of the shared lib via
 # CLAUDE_PLUGIN_ROOT (devhooks/console precedent). Inline fallback
 # definition of core_active covers the lib failing to load — same shape as
-# the sibling core-plugin hooks (core-context.sh / task-budget-counter.sh /
+# the sibling core-plugin hooks (core-context.sh /
 # unattended-guard.sh).
 _lib="${CLAUDE_PLUGIN_ROOT:-}/hooks/lib/hook-common.sh"
 # shellcheck source=/dev/null
@@ -76,7 +77,6 @@ if command -v jq >/dev/null 2>&1; then
   # strips the "true" comparison and the -f test below silently fail.
   _sid="${_sid%$'\r'}"; STOP_ACTIVE="${STOP_ACTIVE%$'\r'}"; _tpath="${_tpath%$'\r'}"
 fi
-# Exported so the review-findings scraper subprocess inherits it too.
 export CLAUDE_HOOK_SESSION_ID="$_sid"
 
 # cost-tracker sub-feature (TASK-012): emit a per-session-end telemetry
@@ -107,107 +107,53 @@ command -v hook_enabled >/dev/null 2>&1 && { hook_enabled enforce-state normal |
 # Fail-open: no jq / field absent → empty → enforcement runs as before.
 [ "$STOP_ACTIVE" = "true" ] && exit 0
 
-# Skip on first session — no commits yet means we're scaffolding
-COMMIT_COUNT=$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo "0")
-if [ "$COMMIT_COUNT" = "0" ]; then
-  exit 0
+# Not a git work tree, or no commits yet (still scaffolding): nothing to scope.
+git -C "$ROOT" rev-parse -q --verify HEAD >/dev/null 2>&1 || exit 0
+
+# This session's marker. Line 1 = sha, line 2 = started=<epoch>. The name is
+# keyed by session id (same sanitising as the writer) so concurrent sessions
+# never read each other's.
+_marker_sid=$(printf '%s' "$_sid" | tr -cd 'A-Za-z0-9._-')
+SESSION_MARKER="$ROOT/.claude/.session-start-commit${_marker_sid:+.$_marker_sid}"
+START_SHA="" START_EPOCH="" SESSION_SCOPED=0
+if [ -f "$SESSION_MARKER" ]; then
+  { IFS= read -r START_SHA; IFS= read -r START_EPOCH; } < "$SESSION_MARKER" 2>/dev/null || true
+  START_SHA="${START_SHA%$'\r'}"; START_EPOCH="${START_EPOCH%$'\r'}"
+  START_EPOCH="${START_EPOCH#started=}"
+  case "$START_EPOCH" in *[!0-9]*) START_EPOCH="" ;; esac
+  # Liveness for the writer's 7-day prune.
+  touch "$SESSION_MARKER" 2>/dev/null || true
 fi
 
-# Non-empty only inside a git work tree; paths always come from ROOT.
-REPO_ROOT=""
-git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && REPO_ROOT="$ROOT"
-
-# File paths ONLY (--format= suppresses commit subjects). The old
-# --oneline form mixed subject lines into the haystack, so a commit
-# MESSAGE mentioning "TASKS.md" counted as an update; and the unanchored
-# grep let DEPLOY-STATUS.md satisfy the STATUS.md check (DA-H7).
-#
-# Session-scope the window (Audtor 2026-07-02 minor): a fixed "last 5
-# commits" is repo-wide, not session-wide — a PRIOR session's state commit
-# could silently satisfy the CURRENT session's gate if it landed within
-# the last 5. session-start-marker.sh (SessionStart) stamps HEAD at the
-# start of THIS session into .claude/.session-start-commit.<session_id>;
-# count only commits strictly after OUR OWN session's mark instead of a
-# blind fixed count. The marker is keyed by the payload's session_id
-# (sanitised with the IDENTICAL filter the writer uses) because a fixed,
-# repo-global name would let two CONCURRENT sessions on the same working
-# directory clobber each other's mark — the very cross-session
-# interference class this scoping exists to close. No session_id in the
-# payload → the legacy unsuffixed name (matches the writer's own no-jq
-# fallback, so the degraded path stays coherent end-to-end); another
-# session's suffixed marker is NEVER read.
-# Fail-open on ANY gap (no marker for THIS session, unreadable, garbage
-# content, or a sha that isn't a real commit in this repo's history —
-# e.g. a rewritten/rebased history) by falling back to the old repo-wide
-# -5 window, so a missing marker degrades scoping precision, never
-# protection.
-#
-# SESSION_SCOPED is a deliberate separate flag, not "RECENT_FILES is
-# empty": a session that legitimately made ZERO commits yet (all work
-# still uncommitted, or no work at all) produces an EMPTY, but perfectly
-# VALID, session-scoped result — that must still count as scoped (so a
-# prior session's state commit stays out of MISSING's calculation), not
-# be mistaken for "the marker didn't resolve" and fall back to the
-# repo-wide window, which would re-admit exactly the prior-session commit
-# this fix exists to exclude.
+# Paths only (--format=), relative to ROOT and limited to its subtree: a commit
+# MESSAGE naming a state file, or another project's, must not count.
 RECENT_FILES=""
-SESSION_SCOPED=0
-if [ -n "$REPO_ROOT" ]; then
-  # Same filesystem-safe sanitisation as session-start-marker.sh — both
-  # sides must derive the same filename from the same session_id.
-  _marker_sid=$(printf '%s' "$_sid" | tr -cd 'A-Za-z0-9._-')
-  SESSION_MARKER="$REPO_ROOT/.claude/.session-start-commit${_marker_sid:+.$_marker_sid}"
-  SESSION_START_SHA="" SESSION_START_EPOCH=""
-  if [ -f "$SESSION_MARKER" ]; then
-    # Line 1 = sha; line 2 (current writer) = started=<epoch>.
-    SESSION_START_SHA=$(head -n 1 "$SESSION_MARKER" 2>/dev/null | head -c 200 | tr -d '\r ')
-    SESSION_START_EPOCH=$(sed -n 's/^started=\([0-9][0-9]*\).*/\1/p' "$SESSION_MARKER" 2>/dev/null | head -n 1)
-    # Liveness: re-touch OUR marker every Stop so session-start-marker.sh's
-    # prune only removes markers of sessions with no turn for a week (the
-    # start time is read from the content above, never from the mtime).
-    touch "$SESSION_MARKER" 2>/dev/null || true
-  fi
-  if [ -n "$SESSION_START_SHA" ] && git -C "$ROOT" cat-file -e "${SESSION_START_SHA}^{commit}" 2>/dev/null; then
-    RECENT_FILES=$(git -C "$ROOT" log --name-only --relative --format= "${SESSION_START_SHA}..HEAD" 2>/dev/null)
-    SESSION_SCOPED=1
-  fi
-fi
-if [ "$SESSION_SCOPED" -eq 0 ]; then
+if [ -n "$START_SHA" ] && git -C "$ROOT" cat-file -e "${START_SHA}^{commit}" 2>/dev/null; then
+  RECENT_FILES=$(git -C "$ROOT" log --name-only --relative --format= "${START_SHA}..HEAD" 2>/dev/null)
+  SESSION_SCOPED=1
+else
   RECENT_FILES=$(git -C "$ROOT" log --name-only --relative --format= -5 2>/dev/null)
 fi
-# --relative: paths relative to ROOT and limited to ROOT's subtree (a no-op
-# when ROOT is the git toplevel; in a nested project another project's
-# TASKS.md no longer satisfies this one's gate).
-#
-# Untracked files count too (fleet audit C4a): a brand-new (`??`) state
-# file — e.g. a freshly scaffolded claude-progress.txt — is invisible to
-# `git diff`, so the gate nagged every turn. `ls-files --others
-# --exclude-standard` is the `??` set of `git status --porcelain`, but
-# relative to ROOT and limited to its subtree like the diffs above (the
-# porcelain form prints toplevel-relative paths, wrong for a nested project).
-# --directory collapses a wholly-untracked dir to one `dir/` entry (an
-# un-ignored build/output tree otherwise fed one stat fork per file into the
-# freshness loop below, on every Stop); the second, pathspec-limited call
-# still names untracked state files inside such a dir individually.
-UNCOMMITTED=$(git -C "$ROOT" diff --name-only --relative HEAD 2>/dev/null; git -C "$ROOT" diff --name-only --relative --cached 2>/dev/null; git -C "$ROOT" ls-files --others --exclude-standard --directory --no-empty-directory 2>/dev/null; git -C "$ROOT" ls-files --others --exclude-standard -- '*TASKS.md' '*STATUS.md' '*claude-progress.txt' 2>/dev/null)
 
-# Dirty-before-this-session filter: a state file left UNCOMMITTED by an
-# earlier session is dirty vs HEAD without anyone touching it now, and used
-# to pre-satisfy this gate for every later session. When our marker
-# resolved AND carries its start time, an uncommitted path counts only if
-# it was modified at/after this session started (or no longer exists — a
-# deletion is a change). Any gap (legacy marker without started=, stat
-# unavailable) → no filtering, the previous behaviour (fail-open).
+# Uncommitted + untracked. --directory collapses a wholly-untracked dir to one
+# entry (an un-ignored build tree would cost one stat per file); the second
+# ls-files still names an untracked STATUS.md inside such a dir.
+UNCOMMITTED=$(git -C "$ROOT" diff --name-only --relative HEAD 2>/dev/null
+  git -C "$ROOT" ls-files --others --exclude-standard --directory --no-empty-directory 2>/dev/null
+  git -C "$ROOT" ls-files --others --exclude-standard -- '*STATUS.md' 2>/dev/null)
+
+# A file left dirty by an EARLIER session is not this session's work: keep only
+# paths modified since this session started (or deleted / unreadable).
 _mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null; }
-if [ "$SESSION_SCOPED" -eq 1 ] && [ -n "$SESSION_START_EPOCH" ] && [ -n "$UNCOMMITTED" ]; then
+if [ "$SESSION_SCOPED" -eq 1 ] && [ -n "$START_EPOCH" ] && [ -n "$UNCOMMITTED" ]; then
   _fresh=""
   while IFS= read -r _p; do
     [ -n "$_p" ] || continue
     _m=""
     [ -e "$ROOT/$_p" ] && _m=$(_mtime "$ROOT/$_p")
     case "$_m" in
-      ''|*[!0-9]*) _fresh="$_fresh$_p"$'\n' ;;   # deleted / unknown → counts
-      *) [ "$_m" -ge "$SESSION_START_EPOCH" ] && _fresh="$_fresh$_p"$'\n' ;;
+      ''|*[!0-9]*) _fresh="$_fresh$_p"$'\n' ;;
+      *) [ "$_m" -ge "$START_EPOCH" ] && _fresh="$_fresh$_p"$'\n' ;;
     esac
   done <<EOF_UNCOMMITTED
 $UNCOMMITTED
@@ -217,62 +163,26 @@ fi
 ALL_CHANGES="$UNCOMMITTED
 $RECENT_FILES"
 
-# Anchored: match the exact filename at a path boundary.
-_touched() { echo "$ALL_CHANGES" | grep -qE "(^|/)$1\$"; }
-
-MISSING=""
-if ! _touched "TASKS\.md"; then MISSING="$MISSING TASKS.md"; fi
-if ! _touched "STATUS\.md"; then MISSING="$MISSING STATUS.md"; fi
-if ! _touched "claude-progress\.txt"; then MISSING="$MISSING claude-progress.txt"; fi
-
-# Read-only / rehydrate / post-compact turns (fleet audit C4b): when THIS
-# session changed nothing but framework bookkeeping — the state files,
-# top-level .claude/*.md|*.txt board files, .claude/telemetry/, and dot-files
-# or dot-dirs directly under .claude/ (markers, .drift-state, archives) —
-# there is no work to record, so don't block. Code under .claude/ (hooks,
-# commands, agents) still counts as work. Post-compaction is covered by the same rule: session-start-marker.sh
-# re-stamps this session's marker (sha + started=) on the compact
-# SessionStart, so pre-compaction work drops out of the window and a
-# rehydrate turn that only reads sees no change. Only applies when the window
-# is session-scoped; the repo-wide fallback keeps the previous behaviour.
-SKIP_REASON=""
-if [ -n "$MISSING" ] && [ "$SESSION_SCOPED" -eq 1 ] \
-   && ! printf '%s\n' "$ALL_CHANGES" | grep -v '^[[:space:]]*$' | grep -qvE '(^|/)\.claude/(\.|telemetry/|[^/]+\.(md|txt)$)|(^|/)(TASKS\.md|STATUS\.md|claude-progress\.txt)$'; then
-  SKIP_REASON="no-work"
+# Verdict. Bookkeeping under .claude/ (board files, telemetry, dot-files) is not
+# work; code under .claude/ (hooks, commands, agents) is.
+VERDICT=blocked
+if grep -qE '(^|/)STATUS\.md$' <<< "$ALL_CHANGES"; then
+  VERDICT=passed
+elif [ "$SESSION_SCOPED" -eq 1 ] \
+   && ! grep -v '^[[:space:]]*$' <<< "$ALL_CHANGES" | grep -qvE '(^|/)\.claude/(\.|telemetry/|[^/]+\.(md|txt)$)|(^|/)(TASKS\.md|STATUS\.md|claude-progress\.txt)$'; then
+  VERDICT=no-work
 fi
 
-# --- Telemetry: emit one event per Stop ---
-# Schema-v2 via hook-common.sh (contract:telemetry-schema). Lib absent →
-# no event; any failure must not break the hook's normal function.
-# `missing` is CSV of fixed state-file names — safe to inline.
-# (REPO_ROOT already resolved above for the session-scoping marker.)
-if [ -n "$REPO_ROOT" ]; then
-  if command -v telemetry_emit >/dev/null 2>&1; then
-    if [ -n "$SKIP_REASON" ]; then
-      telemetry_emit "$REPO_ROOT" "stop" "skipped" "skipped" ",\"detail\":{\"reason\":\"$SKIP_REASON\"}"
-    elif [ -n "$MISSING" ]; then
-      # Normalise leading-space trim and CSV the missing files for analysis.
-      _missing_csv=$(echo "$MISSING" | awk '{$1=$1}1' | tr ' ' ',')
-      telemetry_emit "$REPO_ROOT" "stop" "blocked" "blocked" ",\"missing\":\"$_missing_csv\""
-    else
-      telemetry_emit "$REPO_ROOT" "stop" "passed" "ok"
-    fi
-  fi
-
-  # v2 adaptation: insights machinery is PLUGIN-owned (CLAUDE_PLUGIN_ROOT),
-  # not project-owned — the v1 `.claude/framework/...` path would silently
-  # no-op at v2.1 (CORE-DESIGN §1: "the §3 path-swap rule applies to HOOKS
-  # as well as commands"). Scrape review-findings.md once per session end.
-  # Cheap, non-fatal.
-  # `-f`, not `-x`: the script is run via `bash` and is committed as mode
-  # 100644 — an exec-bit gate silently skipped it on Linux/macOS.
-  if [ -f "${CLAUDE_PLUGIN_ROOT:-}/insights/scrape-review-findings.sh" ]; then
-    bash "${CLAUDE_PLUGIN_ROOT}/insights/scrape-review-findings.sh" 2>/dev/null || true
-  fi
+if command -v telemetry_emit >/dev/null 2>&1; then
+  case "$VERDICT" in
+    passed)  telemetry_emit "$ROOT" "stop" "passed" "ok" ;;
+    no-work) telemetry_emit "$ROOT" "stop" "skipped" "skipped" ',"detail":{"reason":"no-work"}' ;;
+    blocked) telemetry_emit "$ROOT" "stop" "blocked" "blocked" ',"missing":"STATUS.md"' ;;
+  esac
 fi
 
-if [ -n "$MISSING" ] && [ -z "$SKIP_REASON" ]; then
-  echo "STATE FILES NOT UPDATED:$MISSING" >&2
-  echo "You must update these files before finishing. Update task statuses, current status, and session progress." >&2
+if [ "$VERDICT" = blocked ]; then
+  echo "STATE FILES NOT UPDATED: .claude/STATUS.md. Files changed this session but the handoff was not touched. If there is something the next session needs, add it in a few lines (what changed, what is open, what is next); if not, just finish. This is asked once." >&2
   exit 2
 fi
+exit 0

@@ -176,6 +176,26 @@ _touch_epoch() {  # <epoch> <file>
   [ "$status" -eq 2 ]
 }
 
+@test "block-dangerous: a fork bomb whose second call is followed by a redirection is blocked" {
+  [ -n "$PYTHON" ] || skip "python not available"
+  local c
+  for c in 'bomb(){ bomb|bomb>/dev/null& }; bomb' 'bomb(){ bomb|bomb<x& }; bomb' \
+           'function bomb { bomb|bomb>/dev/null& }; bomb'; do
+    run pyrun "$HOOKS/block-dangerous-commands.py" "$(jq -cn --arg c "$c" '{tool_input:{command:$c}}')"
+    [ "$status" -eq 2 ] || { echo "not blocked: $c"; false; }
+  done
+}
+
+@test "block-dangerous: a helper piping into a command its name merely ends or starts with is allowed" {
+  [ -n "$PYTHON" ] || skip "python not available"
+  local c
+  for c in 'killport() { netstat -ano | grep $1 | tr -s x && echo done; }' \
+           'function st { git status | tee log && echo done; }'; do
+    run pyrun "$HOOKS/block-dangerous-commands.py" "$(jq -cn --arg c "$c" '{tool_input:{command:$c}}')"
+    [ "$status" -eq 0 ] || { echo "blocked: $c"; false; }
+  done
+}
+
 @test "block-dangerous: text merely MENTIONING a fork bomb in a quoted string is allowed" {
   [ -n "$PYTHON" ] || skip "python not available"
   run pyrun "$HOOKS/block-dangerous-commands.py" '{"tool_input":{"command":"echo \"never write :(){ :|:& };: in prod\""}}'

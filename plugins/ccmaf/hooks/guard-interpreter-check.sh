@@ -45,7 +45,7 @@ cat >/dev/null 2>&1 || true
 # v2 adaptation: source the core plugin's OWN copy of the shared lib via
 # CLAUDE_PLUGIN_ROOT (devhooks/console precedent). Inline fallback
 # definition of core_active covers the lib failing to load — same shape as
-# the sibling core-plugin hooks (core-context.sh / task-budget-counter.sh /
+# the sibling core-plugin hooks (core-context.sh /
 # unattended-guard.sh).
 _lib="${CLAUDE_PLUGIN_ROOT:-}/hooks/lib/hook-common.sh"
 # shellcheck source=/dev/null

@@ -88,16 +88,11 @@ _thr_num() { _thr_read "$1" "$2" num; }
 _thr_int() { _thr_read "$1" "$2" int; }
 INSIGHTS_CHECK_INTERVAL_DAYS=$(_thr_int INSIGHTS_CHECK_INTERVAL_DAYS 7)
 INSIGHTS_MIN_EVENTS=$(_thr_int INSIGHTS_MIN_EVENTS 50)
-DRIFT_GUARD_FIRE_RATE_HIGH=$(_thr_num DRIFT_GUARD_FIRE_RATE_HIGH 0.30)
-DRIFT_GUARD_FIRE_RATE_LOW=$(_thr_num DRIFT_GUARD_FIRE_RATE_LOW 0.02)
 STOP_HOOK_BLOCK_RATE_HIGH=$(_thr_num STOP_HOOK_BLOCK_RATE_HIGH 0.20)
 DANGEROUS_CMD_BLOCK_RATE_HIGH=$(_thr_num DANGEROUS_CMD_BLOCK_RATE_HIGH 0.05)
 FORMAT_LINT_FIRE_RATE_LOW=$(_thr_num FORMAT_LINT_FIRE_RATE_LOW 0.01)
 INSIGHTS_MIN_SESSIONS=$(_thr_int INSIGHTS_MIN_SESSIONS 5)
 STOP_BLOCK_SESSION_RATE_HIGH=$(_thr_num STOP_BLOCK_SESSION_RATE_HIGH 0.50)
-
-# Freshen the rollup so we're always analysing current data.
-bash "$SCRIPT_DIR/rollup.sh" >/dev/null
 
 # Throttle: skip if last analysed within interval. Bypass with --force.
 force=0
@@ -116,7 +111,15 @@ if [ $force -eq 0 ] && [ -f "$LAST_CHECK" ]; then
   fi
 fi
 
-# Throttle passed: this run recomputes from scratch, so drop the stale flag.
+# Throttle passed. The rollup takes seconds on a large event log, so it runs only
+# now, never on a throttled start. Cap the log first (newest events win).
+EVENTS_LOG="$(dirname "$METRICS")/events.jsonl"
+EVENTS_MAX_LINES="${EVENTS_MAX_LINES:-20000}"
+if [ -f "$EVENTS_LOG" ] && [ "$(wc -l < "$EVENTS_LOG")" -gt "$EVENTS_MAX_LINES" ]; then
+  tail -n "$EVENTS_MAX_LINES" "$EVENTS_LOG" > "$EVENTS_LOG.tmp.$$" 2>/dev/null \
+    && mv -f "$EVENTS_LOG.tmp.$$" "$EVENTS_LOG" 2>/dev/null || rm -f "$EVENTS_LOG.tmp.$$"
+fi
+bash "$SCRIPT_DIR/rollup.sh" >/dev/null
 rm -f "$FLAG"
 
 # Record this run's timestamp regardless of outcome below.
@@ -151,20 +154,6 @@ rate() {
   # $1 = numerator, $2 = denominator. Prints "0" if denom is 0.
   awk -v n="$1" -v d="$2" 'BEGIN{if (d == 0) print "0"; else printf "%.4f", n/d}'
 }
-
-# --- Drift Guard analysis ---
-drift_total=$(hook_total "drift-guard")
-drift_fires=$(hook_outcome "drift-guard" "drift-detected")
-if [ "$drift_total" -gt 0 ]; then
-  drift_rate=$(rate "$drift_fires" "$drift_total")
-  if gte "$drift_rate" "$DRIFT_GUARD_FIRE_RATE_HIGH"; then
-    top_trigger=$(jq -r '.drift_triggers | to_entries | max_by(.value) | .key // "unknown"' "$METRICS")
-    findings+=("**Drift guard fire rate is high** ($(awk -v r="$drift_rate" 'BEGIN{printf "%.0f%%", r*100}') of prompts trigger a drift reminder; threshold is $(awk -v t="$DRIFT_GUARD_FIRE_RATE_HIGH" 'BEGIN{printf "%.0f%%", t*100}')). Top trigger: \`$top_trigger\`. **Consider:** promote this rule to a dedicated hook, a skill, or tighter CLAUDE.md wording so the guard has less to nag about.")
-  fi
-  if lte "$drift_rate" "$DRIFT_GUARD_FIRE_RATE_LOW"; then
-    findings+=("**Drift guard has gone quiet** ($(awk -v r="$drift_rate" 'BEGIN{printf "%.1f%%", r*100}') fire rate over $drift_total prompts). Either the agents are perfectly trained or the guard is misconfigured. **Consider:** smoke-test the guard with a deliberate drift scenario, and retire it if it genuinely isn't pulling its weight.")
-  fi
-fi
 
 # --- Stop hook (enforce-state-update) analysis ---
 stop_total=$(hook_total "stop")

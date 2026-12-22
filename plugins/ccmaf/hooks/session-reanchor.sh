@@ -27,7 +27,7 @@ INPUT=$(cat 2>/dev/null || true)
 # script's own on-disk location (which would be the plugin install dir, not
 # the project). Inline fallback definition of core_active covers the lib
 # failing to load — same shape as the sibling core-plugin hooks
-# (core-context.sh / task-budget-counter.sh / unattended-guard.sh).
+# (core-context.sh / unattended-guard.sh).
 _lib="${CLAUDE_PLUGIN_ROOT:-}/hooks/lib/hook-common.sh"
 # shellcheck source=/dev/null
 [ -f "$_lib" ] && . "$_lib" 2>/dev/null
@@ -70,7 +70,7 @@ fi
 
 # Benign, framework-attributed RECONCILE directive (single-quoted: backticks
 # and parentheses are literal, no shell expansion).
-DIRECTIVE='⚓ Context was just COMPACTED — the summary above may be lossy or wrong. Before continuing, RE-ANCHOR per the CCMAF session digest "Session lifecycle": (1) re-read your state files (TASKS, STATUS, claude-progress — including any `## WIP` section) as canonical for COMMITTED facts; (2) run `git status` / `git diff` to see actual in-flight work; (3) RECONCILE the summary against disk + the live repo — trust the files and the working tree over the summary where they disagree; (4) do not treat the summary'"'"'s task statuses or decisions as authoritative until checked.'
+DIRECTIVE='Context was just COMPACTED, and the summary may be wrong or incomplete. RE-ANCHOR before continuing: run `git status`, read the newest `## WIP` note in .claude/claude-progress.txt and .claude/STATUS.md, and read the entry of the task in hand in .claude/TASKS.md. Where they disagree with the summary, trust the files and the working tree.'
 
 # jq builds the output object → bulletproof JSON escaping of the directive.
 printf '%s' "$DIRECTIVE" | jq -Rs '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:.}}' 2>/dev/null || echo "{}"

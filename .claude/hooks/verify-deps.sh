@@ -425,11 +425,14 @@ checks_done=0
 check_npm() {
   local pkg="$1"
   [ "$HAS_CURL" = "0" ] && return 2
-  [ "$VERIFY_ENABLED" = "0" ] && return 2
+  [ "$NET_CHECKS_POSSIBLE" = "0" ] && return 2
   # URL-encode @scope/name → @scope%2Fname for the registry endpoint
   local enc="${pkg//\//%2F}"
   local code
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "https://registry.npmjs.org/$enc" 2>/dev/null || echo "000")
+  # 000 = no answer at all: offline. Stop asking for the rest of this run.
+  # (curl prints 000 itself and the fallback adds another, hence the prefix.)
+  case "$code" in 000*) NET_CHECKS_POSSIBLE=0 ;; esac
   case "$code" in
     200) return 0 ;;
     404) return 1 ;;
@@ -440,9 +443,12 @@ check_npm() {
 check_pypi() {
   local pkg="$1"
   [ "$HAS_CURL" = "0" ] && return 2
-  [ "$VERIFY_ENABLED" = "0" ] && return 2
+  [ "$NET_CHECKS_POSSIBLE" = "0" ] && return 2
   local code
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "https://pypi.org/pypi/$pkg/json" 2>/dev/null || echo "000")
+  # 000 = no answer at all: offline. Stop asking for the rest of this run.
+  # (curl prints 000 itself and the fallback adds another, hence the prefix.)
+  case "$code" in 000*) NET_CHECKS_POSSIBLE=0 ;; esac
   case "$code" in
     200) return 0 ;;
     404) return 1 ;;
@@ -455,6 +461,17 @@ case "$ecosystem" in
   npm)
     while IFS='|' read -r name version; do
       [ -z "$name" ] && continue
+      case "$version" in
+        # Local, git and URL sources are not on the registry; looking them up
+        # would report a false MISSING and send a private name to npm.
+        workspace:*|file:*|link:*|portal:*|patch:*|catalog:*|git:*|git+*|git@*|http:*|https:*|github:*|gitlab:*|bitbucket:*|./*|../*|/*) continue ;;
+        # owner/repo shorthand (GitHub); a semver range never has a slash.
+        [A-Za-z0-9_-]*/*) case "$version" in npm:*) ;; *) continue ;; esac ;;
+      esac
+      case "$version" in
+        # Alias `"x": "npm:real@1"`: the package that gets installed is `real`.
+        npm:*) version="${version#npm:}"; name="${version%@*}"; [ -n "$name" ] || name="$version" ;;
+      esac
       if [ "$NET_CHECKS_POSSIBLE" = "1" ] && [ "$checks_done" -ge "$DEP_CHECK_CAP" ]; then
         add_finding "- **MANUAL** (npm) \`$name@$version\` — registry check capped at ${DEP_CHECK_CAP}/run (many new deps this edit); verify it exists manually before commit."
         continue

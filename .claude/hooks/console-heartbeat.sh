@@ -28,6 +28,14 @@
 
 INPUT=$(cat 2>/dev/null || true)
 
+# Fast path: a beat in the last minute means nothing to do, decided before any
+# library, jq or git start. ("{}" on a prompt event, as below.)
+_m="${CLAUDE_PROJECT_DIR:-.}/.claude/.console-heartbeat"
+if [ -f "$_m" ] && [ -n "$(find "$_m" -mmin -1 2>/dev/null)" ]; then
+  case "$INPUT" in *'"UserPromptSubmit"'*) echo "{}" ;; esac
+  exit 0
+fi
+
 _lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/hook-common.sh"
 # shellcheck source=/dev/null
 [ -f "$_lib" ] && . "$_lib"

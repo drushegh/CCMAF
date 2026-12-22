@@ -11,7 +11,7 @@
 #
 # It deliberately does NOT externalise a handoff — that needs a model turn,
 # impossible from a shell hook (the model-driven externalise is the
-# watermark-nudged CHECKPOINT during the run, see checkpoint-watermark.sh).
+# `## WIP` note the session digest asks for).
 # It deliberately does NOT mutate git (no add / commit / stash) — locked
 # decision, design doc §4: nothing surprising happens to the branch.
 #
@@ -22,7 +22,7 @@ INPUT=$(cat 2>/dev/null || true)
 # v2 adaptation: source the core plugin's OWN copy of the shared lib via
 # CLAUDE_PLUGIN_ROOT (devhooks/console precedent). Inline fallback
 # definition of core_active covers the lib failing to load — same shape as
-# the sibling core-plugin hooks (core-context.sh / task-budget-counter.sh /
+# the sibling core-plugin hooks (core-context.sh /
 # unattended-guard.sh).
 _lib="${CLAUDE_PLUGIN_ROOT:-}/hooks/lib/hook-common.sh"
 # shellcheck source=/dev/null

@@ -31,7 +31,7 @@ timeout_min = 20
 
 [advisors.fable]
 provider = "claude-agent"
-model    = "claude-fable-5"
+model    = "claude-fable-5-2"
 effort   = "high"
 
 [advisors.sol]

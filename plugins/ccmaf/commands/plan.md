@@ -48,7 +48,7 @@ delegate it):
 5. **Per-task budget class (TASK-152):** add `**Budget:** S|M|L` to each
    board entry (S≈30 · M≈60 · L≈120 tool calls). Calibrate by scope: S =
    one-file fix; M = typical feature; L = cross-module feature. /ccmaf:build
-   enforces these via the counter hook.
+   puts the budget in each brief and audits the count on return.
 6. Record decisions with rationale in `.claude/DECISIONS.md`. Research
    findings carried into specs, TASKS, or GOTCHAS keep their citation, or
    are marked `[GAP]`. A ruling that amends a contract or spec but not
