@@ -17,6 +17,10 @@ unattended questions.
 - **Everything else:** use the board and `/ccmaf:plan` → `/ccmaf:build`.
 - When a sensible default exists, take it and say so. Ask only when the answer
   changes the outcome and the repo cannot settle it.
+- Before you build, write, review or diagnose something, check the skill list for one
+  whose name fits the technology or topic and load it first. Many are listed by name
+  only, so go by the name. This means subject skills, not the `/ccmaf:*` commands.
+  Skip it for quick questions and trivial edits.
 
 ## State files (tracked work)
 
